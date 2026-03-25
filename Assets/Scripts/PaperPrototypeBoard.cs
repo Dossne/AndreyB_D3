@@ -158,36 +158,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return true;
     }
 
-    public bool TryCollectResourceAtWorldPosition(Vector3 worldPosition, Vector2 halfExtents)
-    {
-        var centerCell = GetCellFromWorld(worldPosition);
-
-        for (var offsetX = -1; offsetX <= 1; offsetX++)
-        {
-            for (var offsetY = -1; offsetY <= 1; offsetY++)
-            {
-                var cell = new Vector2Int(centerCell.x + offsetX, centerCell.y + offsetY);
-                if (!Contains(cell) || !_cells[cell.x, cell.y].HasResource)
-                {
-                    continue;
-                }
-
-                var cellWorld = GetWorldPosition(cell);
-                var deltaX = Mathf.Abs(worldPosition.x - cellWorld.x);
-                var deltaY = Mathf.Abs(worldPosition.y - cellWorld.y);
-                var overlapX = (CellSize * 0.5f) + halfExtents.x;
-                var overlapY = (CellSize * 0.5f) + halfExtents.y;
-
-                if (deltaX <= overlapX && deltaY <= overlapY && TryCollectResource(cell))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
     public int CollectResources(IEnumerable<Vector2Int> cells)
     {
         var collectedCount = 0;

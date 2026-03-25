@@ -59,14 +59,6 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     }
 
-    public void ResolveResourceContact(PaperPrototypeActor actor)
-    {
-        if (actor.TryCollectNearbyResource())
-        {
-            actor.AddResource();
-        }
-    }
-
     public void OnReturnedToTerritory(PaperPrototypeActor actor)
     {
         actor.ResolveClosedLoop();
