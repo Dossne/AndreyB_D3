@@ -11,6 +11,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     }
 
     private const int InitialResourceCount = 48;
+    private const int ResourceSectorColumns = 4;
+    private const int ResourceSectorRows = 3;
     private static readonly Vector2Int[] NeighborOffsets =
     {
         Vector2Int.up,
@@ -286,18 +288,88 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void SpawnRandomResource()
     {
-        for (var attempt = 0; attempt < 200; attempt++)
-        {
-            var cell = new Vector2Int(Random.Range(0, Width), Random.Range(0, Height));
-            if (_cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
-            {
-                continue;
-            }
+        var sectorWidth = Mathf.CeilToInt(Width / (float)ResourceSectorColumns);
+        var sectorHeight = Mathf.CeilToInt(Height / (float)ResourceSectorRows);
+        var bestSectorResourceCount = int.MaxValue;
+        var candidateSectors = new List<Vector2Int>();
 
-            _cells[cell.x, cell.y].HasResource = true;
-            RefreshCell(cell);
+        for (var sectorX = 0; sectorX < ResourceSectorColumns; sectorX++)
+        {
+            for (var sectorY = 0; sectorY < ResourceSectorRows; sectorY++)
+            {
+                var resourceCount = 0;
+                var hasFreeCell = false;
+
+                var minX = sectorX * sectorWidth;
+                var maxX = Mathf.Min(Width, minX + sectorWidth);
+                var minY = sectorY * sectorHeight;
+                var maxY = Mathf.Min(Height, minY + sectorHeight);
+
+                for (var x = minX; x < maxX; x++)
+                {
+                    for (var y = minY; y < maxY; y++)
+                    {
+                        if (_cells[x, y].HasResource)
+                        {
+                            resourceCount++;
+                        }
+
+                        if (_cells[x, y].Owner == PaperFaction.Neutral && !_cells[x, y].HasResource)
+                        {
+                            hasFreeCell = true;
+                        }
+                    }
+                }
+
+                if (!hasFreeCell)
+                {
+                    continue;
+                }
+
+                if (resourceCount < bestSectorResourceCount)
+                {
+                    bestSectorResourceCount = resourceCount;
+                    candidateSectors.Clear();
+                    candidateSectors.Add(new Vector2Int(sectorX, sectorY));
+                }
+                else if (resourceCount == bestSectorResourceCount)
+                {
+                    candidateSectors.Add(new Vector2Int(sectorX, sectorY));
+                }
+            }
+        }
+
+        if (candidateSectors.Count == 0)
+        {
             return;
         }
+
+        var selectedSector = candidateSectors[Random.Range(0, candidateSectors.Count)];
+        var selectedMinX = selectedSector.x * sectorWidth;
+        var selectedMaxX = Mathf.Min(Width, selectedMinX + sectorWidth);
+        var selectedMinY = selectedSector.y * sectorHeight;
+        var selectedMaxY = Mathf.Min(Height, selectedMinY + sectorHeight);
+        var freeCells = new List<Vector2Int>();
+
+        for (var x = selectedMinX; x < selectedMaxX; x++)
+        {
+            for (var y = selectedMinY; y < selectedMaxY; y++)
+            {
+                if (_cells[x, y].Owner == PaperFaction.Neutral && !_cells[x, y].HasResource)
+                {
+                    freeCells.Add(new Vector2Int(x, y));
+                }
+            }
+        }
+
+        if (freeCells.Count == 0)
+        {
+            return;
+        }
+
+        var cell = freeCells[Random.Range(0, freeCells.Count)];
+        _cells[cell.x, cell.y].HasResource = true;
+        RefreshCell(cell);
     }
 
     private void EnqueueOuterEdges(PaperFaction faction, bool[,] blocked, bool[,] visited, Queue<Vector2Int> queue)
