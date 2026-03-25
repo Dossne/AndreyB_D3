@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed class TerritoryPrototypeActor : MonoBehaviour
 {
-    private const float MoveStepInterval = 0.48f;
+    private const float MoveSpeed = 1.5625f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
@@ -11,8 +11,7 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
     private TerritoryPrototypeBoard _board;
     private TerritoryPrototypeGameController _controller;
     private Sprite _sprite;
-    private Vector2Int _direction;
-    private float _moveTimer;
+    private Vector2 _moveDirection;
     private SpriteRenderer _bodyRenderer;
 
     public TerritoryFaction Faction { get; private set; }
@@ -44,7 +43,7 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
         Faction = faction;
         SpawnCell = spawnCell;
         CurrentCell = spawnCell;
-        _direction = initialDirection;
+        _moveDirection = ((Vector2)initialDirection).normalized;
         _sprite = CreateSprite();
 
         _bodyRenderer = gameObject.AddComponent<SpriteRenderer>();
@@ -55,26 +54,24 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
         transform.localScale = Vector3.one * (board.CellSize * 0.7f);
     }
 
-    public void SetDirection(Vector2Int direction)
+    public void SetDirection(Vector2 direction)
     {
-        if (direction == Vector2Int.zero)
+        if (direction.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        _direction = direction;
+        _moveDirection = direction.normalized;
     }
 
     public void Tick(float deltaTime)
     {
-        _moveTimer -= deltaTime;
-        if (_moveTimer > 0f)
+        if (_moveDirection.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        _moveTimer = MoveStepInterval;
-        StepForward();
+        Move(deltaTime);
     }
 
     public bool HasTrailCell(Vector2Int cell)
@@ -125,25 +122,21 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
         ClearTrail();
         CurrentCell = SpawnCell;
         transform.position = _board.GetWorldPosition(CurrentCell) + new Vector3(0f, 0f, -0.1f);
-        _direction = Faction == TerritoryFaction.Player ? Vector2Int.right : Vector2Int.left;
+        _moveDirection = Faction == TerritoryFaction.Player ? Vector2.right : Vector2.left;
     }
 
-    private void StepForward()
+    private void Move(float deltaTime)
     {
-        var nextCell = CurrentCell + _direction;
-        if (!_board.Contains(nextCell))
-        {
-            _direction = new Vector2Int(-_direction.x, -_direction.y);
-            nextCell = CurrentCell + _direction;
-        }
+        var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
+        transform.position = _board.ClampWorldPosition(nextWorldPosition);
 
-        if (!_board.Contains(nextCell))
+        var nextCell = _board.GetCellFromWorldPosition(transform.position);
+        if (nextCell == CurrentCell)
         {
             return;
         }
 
         CurrentCell = nextCell;
-        transform.position = _board.GetWorldPosition(CurrentCell) + new Vector3(0f, 0f, -0.1f);
 
         if (IsOutsideTerritory)
         {
