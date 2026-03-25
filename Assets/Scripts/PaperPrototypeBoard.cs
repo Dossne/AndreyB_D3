@@ -11,8 +11,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     }
 
     private const int InitialResourceCount = 48;
-    private const int ResourceSectorColumns = 4;
-    private const int ResourceSectorRows = 3;
+    private const float ResourceRespawnInterval = 5f;
     private static readonly Vector2Int[] NeighborOffsets =
     {
         Vector2Int.up,
@@ -23,6 +22,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private CellData[,] _cells;
     private Sprite _sprite;
+    private readonly List<Vector2Int> _resourceSpawnPoints = new List<Vector2Int>();
+    private float _resourceRespawnTimer;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -61,8 +62,21 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
         SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
         SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
-        SpawnRandomResources(InitialResourceCount);
+        BuildStaticResourceSpawnPoints();
+        SpawnInitialResources();
         RefreshAll();
+    }
+
+    private void Update()
+    {
+        _resourceRespawnTimer += Time.deltaTime;
+        if (_resourceRespawnTimer < ResourceRespawnInterval)
+        {
+            return;
+        }
+
+        _resourceRespawnTimer = 0f;
+        RespawnResourcesOnStaticPoints();
     }
 
     public bool Contains(Vector2Int cell)
@@ -191,7 +205,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         _cells[cell.x, cell.y].HasResource = false;
         RefreshCell(cell);
-        SpawnRandomResource();
         return true;
     }
 
@@ -276,96 +289,63 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
     }
 
-    private void SpawnRandomResources(int count)
+    private void BuildStaticResourceSpawnPoints()
     {
-        for (var i = 0; i < count; i++)
+        _resourceSpawnPoints.Clear();
+
+        var points = new[]
         {
-            SpawnRandomResource();
+            new Vector2Int(8, 3),
+            new Vector2Int(12, 3),
+            new Vector2Int(16, 3),
+            new Vector2Int(20, 3),
+            new Vector2Int(8, 7),
+            new Vector2Int(12, 7),
+            new Vector2Int(16, 7),
+            new Vector2Int(20, 7),
+            new Vector2Int(8, 11),
+            new Vector2Int(12, 11),
+            new Vector2Int(16, 11),
+            new Vector2Int(20, 11),
+            new Vector2Int(8, 15),
+            new Vector2Int(12, 15),
+            new Vector2Int(16, 15),
+            new Vector2Int(20, 15)
+        };
+
+        for (var i = 0; i < points.Length; i++)
+        {
+            if (Contains(points[i]))
+            {
+                _resourceSpawnPoints.Add(points[i]);
+            }
         }
     }
 
-    private void SpawnRandomResource()
+    private void SpawnInitialResources()
     {
-        var sectorWidth = Mathf.CeilToInt(Width / (float)ResourceSectorColumns);
-        var sectorHeight = Mathf.CeilToInt(Height / (float)ResourceSectorRows);
-        var bestSectorResourceCount = int.MaxValue;
-        var candidateSectors = new List<Vector2Int>();
-
-        for (var sectorX = 0; sectorX < ResourceSectorColumns; sectorX++)
+        var spawnCount = Mathf.Min(InitialResourceCount, _resourceSpawnPoints.Count);
+        for (var i = 0; i < spawnCount; i++)
         {
-            for (var sectorY = 0; sectorY < ResourceSectorRows; sectorY++)
-            {
-                var resourceCount = 0;
-                var hasFreeCell = false;
-
-                var minX = sectorX * sectorWidth;
-                var maxX = Mathf.Min(Width, minX + sectorWidth);
-                var minY = sectorY * sectorHeight;
-                var maxY = Mathf.Min(Height, minY + sectorHeight);
-
-                for (var x = minX; x < maxX; x++)
-                {
-                    for (var y = minY; y < maxY; y++)
-                    {
-                        if (_cells[x, y].HasResource)
-                        {
-                            resourceCount++;
-                        }
-
-                        if (_cells[x, y].Owner == PaperFaction.Neutral && !_cells[x, y].HasResource)
-                        {
-                            hasFreeCell = true;
-                        }
-                    }
-                }
-
-                if (!hasFreeCell)
-                {
-                    continue;
-                }
-
-                if (resourceCount < bestSectorResourceCount)
-                {
-                    bestSectorResourceCount = resourceCount;
-                    candidateSectors.Clear();
-                    candidateSectors.Add(new Vector2Int(sectorX, sectorY));
-                }
-                else if (resourceCount == bestSectorResourceCount)
-                {
-                    candidateSectors.Add(new Vector2Int(sectorX, sectorY));
-                }
-            }
+            TrySpawnResourceAt(_resourceSpawnPoints[i]);
         }
+    }
 
-        if (candidateSectors.Count == 0)
+    private void RespawnResourcesOnStaticPoints()
+    {
+        for (var i = 0; i < _resourceSpawnPoints.Count; i++)
+        {
+            TrySpawnResourceAt(_resourceSpawnPoints[i]);
+        }
+    }
+
+    private void TrySpawnResourceAt(Vector2Int cell)
+    {
+        if (!Contains(cell) || _cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
         {
             return;
         }
 
-        var selectedSector = candidateSectors[Random.Range(0, candidateSectors.Count)];
-        var selectedMinX = selectedSector.x * sectorWidth;
-        var selectedMaxX = Mathf.Min(Width, selectedMinX + sectorWidth);
-        var selectedMinY = selectedSector.y * sectorHeight;
-        var selectedMaxY = Mathf.Min(Height, selectedMinY + sectorHeight);
-        var freeCells = new List<Vector2Int>();
-
-        for (var x = selectedMinX; x < selectedMaxX; x++)
-        {
-            for (var y = selectedMinY; y < selectedMaxY; y++)
-            {
-                if (_cells[x, y].Owner == PaperFaction.Neutral && !_cells[x, y].HasResource)
-                {
-                    freeCells.Add(new Vector2Int(x, y));
-                }
-            }
-        }
-
-        if (freeCells.Count == 0)
-        {
-            return;
-        }
-
-        var cell = freeCells[Random.Range(0, freeCells.Count)];
         _cells[cell.x, cell.y].HasResource = true;
         RefreshCell(cell);
     }
