@@ -5,11 +5,29 @@ using UnityEngine.SceneManagement;
 public sealed class PaperPrototypeBootstrap : MonoBehaviour
 {
     private const string GameplaySceneName = "SampleScene";
+    private static bool _isSubscribed;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void EnsureBootstrap()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneBootstrap()
     {
-        if (SceneManager.GetActiveScene().name != GameplaySceneName)
+        if (_isSubscribed)
+        {
+            return;
+        }
+
+        _isSubscribed = true;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        TryCreateBootstrap(SceneManager.GetActiveScene());
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        TryCreateBootstrap(scene);
+    }
+
+    private static void TryCreateBootstrap(Scene scene)
+    {
+        if (scene.name != GameplaySceneName)
         {
             return;
         }
