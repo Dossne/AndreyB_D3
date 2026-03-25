@@ -36,8 +36,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float InputDeadZone = 0.2f;
     private const int GrowthCost = 1;
     private const int WinCellTarget = 220;
-    private const float FrontierAttackDrainPerSecond = 10f;
-    private const float FrontierAttackTickInterval = 1f;
+    private const float FrontierAttackDrainPerSecond = 1f;
+    private const float FrontierAttackTickInterval = 2f;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
