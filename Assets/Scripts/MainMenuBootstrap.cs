@@ -8,6 +8,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 {
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
+    private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureBootstrap()
@@ -96,11 +97,19 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         text.text = content;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
         return text;
     }
 
     private static void LoadGameplayScene()
     {
+        var buildIndex = SceneUtility.GetBuildIndexByScenePath(GameplayScenePath);
+        if (buildIndex >= 0)
+        {
+            SceneManager.LoadScene(buildIndex);
+            return;
+        }
+
         SceneManager.LoadScene(GameplaySceneName);
     }
 
