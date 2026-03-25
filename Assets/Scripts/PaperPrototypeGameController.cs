@@ -544,8 +544,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
-        firstActor.DrainAttackResources(FrontierAttackDrainPerSecond);
-        secondActor.DrainAttackResources(FrontierAttackDrainPerSecond);
+        var firstDrain = CalculateFrontierDrain(battle.SecondFaction, battle.FirstFaction);
+        var secondDrain = CalculateFrontierDrain(battle.FirstFaction, battle.SecondFaction);
+
+        firstActor.DrainAttackResources(firstDrain);
+        secondActor.DrainAttackResources(secondDrain);
 
         if (firstActor.AttackCharge <= 0f)
         {
@@ -556,6 +559,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             _board.TryRemoveFrontierCell(battle.SecondFaction, battle.FirstFaction);
         }
+    }
+
+    private float CalculateFrontierDrain(PaperFaction attackerFaction, PaperFaction defenderFaction)
+    {
+        var attackerCells = _board.CountOwnedCells(attackerFaction);
+        var defenderCells = _board.CountOwnedCells(defenderFaction);
+        var territoryAdvantage = Mathf.Max(0, attackerCells - defenderCells);
+        return FrontierAttackDrainPerSecond + (territoryAdvantage * 0.1f);
     }
 
     private List<FrontierPairInfo> BuildActiveFrontierPairs()
