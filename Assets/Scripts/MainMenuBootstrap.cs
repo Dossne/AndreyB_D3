@@ -91,7 +91,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         rectTransform.anchoredPosition = anchoredPosition;
 
         var text = textObject.AddComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = fontSize;
         text.text = content;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
