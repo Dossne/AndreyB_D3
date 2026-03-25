@@ -3,14 +3,6 @@ using UnityEngine;
 
 public sealed class TerritoryPrototypeBoard : MonoBehaviour
 {
-    private static readonly Vector2Int[] NeighborOffsets =
-    {
-        Vector2Int.up,
-        Vector2Int.right,
-        Vector2Int.down,
-        Vector2Int.left
-    };
-
     private sealed class CellData
     {
         public Vector2Int Coordinates;
@@ -123,103 +115,6 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
         }
 
         return new Vector2Int(Width / 2, Height / 2);
-    }
-
-    public bool TryGetGrowthCell(TerritoryFaction owner, TerritoryGrowthDirection growthDirection, out Vector2Int selectedCell)
-    {
-        selectedCell = default;
-        var hasCandidate = false;
-        var bestDirectionalValue = int.MinValue;
-        var bestResourceDistance = int.MaxValue;
-        var bestSpawnDistance = int.MaxValue;
-        var directionVector = ToVector(growthDirection);
-        var spawnCell = GetSpawnCell(owner);
-
-        for (var x = 0; x < Width; x++)
-        {
-            for (var y = 0; y < Height; y++)
-            {
-                var coordinates = new Vector2Int(x, y);
-                if (GetOwner(coordinates) != owner)
-                {
-                    continue;
-                }
-
-                for (var i = 0; i < NeighborOffsets.Length; i++)
-                {
-                    var candidate = coordinates + NeighborOffsets[i];
-                    if (!Contains(candidate) || GetOwner(candidate) != TerritoryFaction.Neutral)
-                    {
-                        continue;
-                    }
-
-                    var fromSpawn = candidate - spawnCell;
-                    var directionalValue = (fromSpawn.x * directionVector.x) + (fromSpawn.y * directionVector.y);
-                    var resourceDistance = GetNearestResourceDistance(candidate);
-                    var spawnDistance = Mathf.Abs(fromSpawn.x) + Mathf.Abs(fromSpawn.y);
-
-                    if (!hasCandidate
-                        || directionalValue > bestDirectionalValue
-                        || (directionalValue == bestDirectionalValue && resourceDistance < bestResourceDistance)
-                        || (directionalValue == bestDirectionalValue && resourceDistance == bestResourceDistance && spawnDistance < bestSpawnDistance))
-                    {
-                        hasCandidate = true;
-                        selectedCell = candidate;
-                        bestDirectionalValue = directionalValue;
-                        bestResourceDistance = resourceDistance;
-                        bestSpawnDistance = spawnDistance;
-                    }
-                }
-            }
-        }
-
-        return hasCandidate;
-    }
-
-    public bool TryFindFrontier(out Vector2Int playerCell, out Vector2Int enemyCell)
-    {
-        playerCell = default;
-        enemyCell = default;
-
-        for (var x = 0; x < Width; x++)
-        {
-            for (var y = 0; y < Height; y++)
-            {
-                var coordinates = new Vector2Int(x, y);
-                if (GetOwner(coordinates) != TerritoryFaction.Player)
-                {
-                    continue;
-                }
-
-                for (var i = 0; i < NeighborOffsets.Length; i++)
-                {
-                    var neighbor = coordinates + NeighborOffsets[i];
-                    if (Contains(neighbor) && GetOwner(neighbor) == TerritoryFaction.Enemy)
-                    {
-                        playerCell = coordinates;
-                        enemyCell = neighbor;
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    public static Vector2Int ToVector(TerritoryGrowthDirection direction)
-    {
-        switch (direction)
-        {
-            case TerritoryGrowthDirection.Up:
-                return Vector2Int.up;
-            case TerritoryGrowthDirection.Right:
-                return Vector2Int.right;
-            case TerritoryGrowthDirection.Down:
-                return Vector2Int.down;
-            default:
-                return Vector2Int.left;
-        }
     }
 
     private void CreateCells()
@@ -345,30 +240,5 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
         texture.Apply();
 
         return Sprite.Create(texture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
-    }
-
-    private int GetNearestResourceDistance(Vector2Int origin)
-    {
-        var bestDistance = int.MaxValue;
-
-        for (var x = 0; x < Width; x++)
-        {
-            for (var y = 0; y < Height; y++)
-            {
-                var coordinates = new Vector2Int(x, y);
-                if (GetResource(coordinates) == TerritoryResourceType.None)
-                {
-                    continue;
-                }
-
-                var distance = Mathf.Abs(origin.x - coordinates.x) + Mathf.Abs(origin.y - coordinates.y);
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                }
-            }
-        }
-
-        return bestDistance == int.MaxValue ? 999 : bestDistance;
     }
 }

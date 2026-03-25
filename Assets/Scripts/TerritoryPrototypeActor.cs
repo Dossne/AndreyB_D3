@@ -90,32 +90,9 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
         ChargeResources++;
     }
 
-    public bool TrySpendGrowthResource()
-    {
-        if (GrowthResources <= 0)
-        {
-            return false;
-        }
-
-        GrowthResources--;
-        return true;
-    }
-
-    public bool TrySpendCharge(int amount)
-    {
-        if (ChargeResources < amount)
-        {
-            return false;
-        }
-
-        ChargeResources -= amount;
-        return true;
-    }
-
     public void LoseChargeOnDeath()
     {
         ChargeResources = Mathf.Max(0, ChargeResources - 2);
-        GrowthResources = Mathf.Max(0, GrowthResources - 1);
     }
 
     public void Respawn()
