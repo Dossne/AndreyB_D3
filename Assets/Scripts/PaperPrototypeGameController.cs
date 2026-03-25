@@ -35,7 +35,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private const float InputDeadZone = 0.2f;
     private const int GrowthCost = 1;
-    private const int WinCellTarget = 220;
+    private const float WinCoverageTarget = 0.5f;
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
 
@@ -439,6 +439,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var playerCells = _board.CountOwnedCells(PaperFaction.Player);
         var enemyCells = 0;
         var activeEnemyCount = 0;
+        var totalCells = _board.Width * _board.Height;
+        var winCellTarget = Mathf.CeilToInt(totalCells * WinCoverageTarget);
         for (var i = 0; i < _enemies.Count; i++)
         {
             if (!IsEnemyActive(_enemies[i]))
@@ -457,7 +459,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
-        if (playerCells < WinCellTarget && enemyCells < WinCellTarget)
+        if (playerCells < winCellTarget && enemyCells < winCellTarget)
         {
             if (activeEnemyCount <= 0)
             {
@@ -470,7 +472,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         _isGameOver = true;
         _status.text =
-            (playerCells >= WinCellTarget ? "Player Wins\n" : "Enemy Wins\n") +
+            (playerCells >= winCellTarget ? "Player Wins\n50% Captured\n" : "Enemy Wins\n50% Captured\n") +
             "Final Score " + playerCells + " : " + enemyCells;
     }
 
