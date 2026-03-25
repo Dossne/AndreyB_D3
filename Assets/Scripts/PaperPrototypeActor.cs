@@ -85,7 +85,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public void ResolveClosedLoop()
     {
         var capturedCells = _board.CaptureEnclosedArea(Faction, _trailCells);
-        var collected = _board.CollectResources(capturedCells);
+        var collected = _board.CollectResources(_trailCells);
+        collected += _board.CollectResources(capturedCells);
         if (collected > 0)
         {
             AddResources(collected);
