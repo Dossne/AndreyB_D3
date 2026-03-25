@@ -84,7 +84,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     public void OnReturnedToTerritory(PaperPrototypeActor actor)
     {
         actor.ResolveClosedLoop();
-        TryGrowTerritory(actor, GetClosestOpponentCell(actor));
+        TryGrowTerritory(actor);
     }
 
     private void HandlePlayerInput()
@@ -261,14 +261,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         actor.Respawn();
     }
 
-    private void TryGrowTerritory(PaperPrototypeActor actor, Vector2Int targetCell)
+    private void TryGrowTerritory(PaperPrototypeActor actor)
     {
         while (actor.TrySpendGrowthCost(GrowthCost))
         {
             var lastGrowthRow = actor == _player
                 ? _lastPlayerGrowthRow
                 : (_lastEnemyGrowthRows.ContainsKey(actor.Faction) ? _lastEnemyGrowthRows[actor.Faction] : null);
-            if (_board.TryGetGrowthCellToward(actor.Faction, targetCell, lastGrowthRow, out var growthCell, out var selectedRow))
+            if (_board.TryGetGrowthCellToward(actor.Faction, lastGrowthRow, out var growthCell, out var selectedRow))
             {
                 _board.SetOwner(growthCell, actor.Faction);
                 if (actor == _player)
@@ -369,35 +369,5 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.text =
             (playerCells >= WinCellTarget ? "Player Wins\n" : "Enemy Wins\n") +
             "Final Score " + playerCells + " : " + enemyCells;
-    }
-
-    private Vector2Int GetClosestOpponentCell(PaperPrototypeActor actor)
-    {
-        var bestCell = _player.CurrentCell;
-        var bestDistance = int.MaxValue;
-
-        if (actor != _player)
-        {
-            bestCell = _player.CurrentCell;
-            bestDistance = Mathf.Abs(actor.CurrentCell.x - _player.CurrentCell.x) + Mathf.Abs(actor.CurrentCell.y - _player.CurrentCell.y);
-        }
-
-        for (var i = 0; i < _enemies.Count; i++)
-        {
-            var enemy = _enemies[i];
-            if (enemy == actor)
-            {
-                continue;
-            }
-
-            var distance = Mathf.Abs(actor.CurrentCell.x - enemy.CurrentCell.x) + Mathf.Abs(actor.CurrentCell.y - enemy.CurrentCell.y);
-            if (distance < bestDistance)
-            {
-                bestDistance = distance;
-                bestCell = enemy.CurrentCell;
-            }
-        }
-
-        return bestCell;
     }
 }

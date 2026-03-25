@@ -158,18 +158,16 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
-    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, int? lastRowIndex, out Vector2Int growthCell, out int selectedRowIndex)
+    public bool TryGetGrowthCellToward(PaperFaction faction, int? lastRowIndex, out Vector2Int growthCell, out int selectedRowIndex)
     {
         growthCell = default;
         selectedRowIndex = 0;
-
-        var growRight = targetCell.x >= GetSpawnCell(faction).x;
         var startRow = lastRowIndex.HasValue ? (lastRowIndex.Value + 1) % Height : 0;
 
         for (var rowOffset = 0; rowOffset < Height; rowOffset++)
         {
             var row = (startRow + rowOffset) % Height;
-            if (TryGetRowGrowthCell(faction, row, growRight, out growthCell))
+            if (TryGetPriorityRowGrowthCell(faction, row, out growthCell))
             {
                 selectedRowIndex = row;
                 return true;
@@ -398,52 +396,81 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         queue.Enqueue(cell);
     }
 
-    private bool TryGetRowGrowthCell(PaperFaction faction, int row, bool growRight, out Vector2Int growthCell)
+    private bool TryGetPriorityRowGrowthCell(PaperFaction faction, int row, out Vector2Int growthCell)
     {
         growthCell = default;
+        var foundCandidate = false;
+        var bestResourceDistance = int.MaxValue;
 
-        if (growRight)
+        for (var x = 0; x < Width; x++)
         {
-            for (var x = Width - 1; x >= 0; x--)
+            var candidate = new Vector2Int(x, row);
+            if (GetOwner(candidate) != PaperFaction.Neutral)
             {
-                var cell = new Vector2Int(x, row);
-                if (GetOwner(cell) != faction)
+                continue;
+            }
+
+            var adjacentOwnedCount = CountAdjacentOwnedCells(candidate, faction);
+            if (adjacentOwnedCount < 1)
+            {
+                continue;
+            }
+
+            if (adjacentOwnedCount >= 3)
+            {
+                growthCell = candidate;
+                return true;
+            }
+
+            var resourceDistance = GetNearestResourceDistance(candidate);
+            if (!foundCandidate || resourceDistance < bestResourceDistance)
+            {
+                foundCandidate = true;
+                bestResourceDistance = resourceDistance;
+                growthCell = candidate;
+            }
+        }
+
+        return foundCandidate;
+    }
+
+    private int CountAdjacentOwnedCells(Vector2Int cell, PaperFaction faction)
+    {
+        var count = 0;
+        for (var i = 0; i < NeighborOffsets.Length; i++)
+        {
+            var neighbor = cell + NeighborOffsets[i];
+            if (Contains(neighbor) && GetOwner(neighbor) == faction)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int GetNearestResourceDistance(Vector2Int origin)
+    {
+        var bestDistance = int.MaxValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (!_cells[x, y].HasResource)
                 {
                     continue;
                 }
 
-                var candidate = new Vector2Int(x + 1, row);
-                if (Contains(candidate) && GetOwner(candidate) == PaperFaction.Neutral)
+                var distance = Mathf.Abs(origin.x - x) + Mathf.Abs(origin.y - y);
+                if (distance < bestDistance)
                 {
-                    growthCell = candidate;
-                    return true;
+                    bestDistance = distance;
                 }
-
-                return false;
-            }
-        }
-        else
-        {
-            for (var x = 0; x < Width; x++)
-            {
-                var cell = new Vector2Int(x, row);
-                if (GetOwner(cell) != faction)
-                {
-                    continue;
-                }
-
-                var candidate = new Vector2Int(x - 1, row);
-                if (Contains(candidate) && GetOwner(candidate) == PaperFaction.Neutral)
-                {
-                    growthCell = candidate;
-                    return true;
-                }
-
-                return false;
             }
         }
 
-        return false;
+        return bestDistance == int.MaxValue ? 999 : bestDistance;
     }
 
     private void RefreshAll()
