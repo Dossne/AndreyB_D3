@@ -5,13 +5,17 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 {
     private const float MoveSpeed = 2f;
     private const float TurnSpeed = 540f;
+    private const float TrailPointSpacing = 0.12f;
+
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
-    private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
+    private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
+    private readonly List<Vector3> _trailWorldPoints = new List<Vector3>();
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeGameController _controller;
     private Vector2 _moveDirection;
     private Sprite _sprite;
+    private LineRenderer _trailRenderer;
 
     public PaperFaction Faction { get; private set; }
     public Vector2Int CurrentCell { get; private set; }
@@ -38,6 +42,9 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         renderer.sortingOrder = 20;
         transform.position = board.GetWorldPosition(spawnCell) + new Vector3(0f, 0f, -0.1f);
         transform.localScale = Vector3.one * (board.CellSize * 0.7f);
+
+        CreateTrailRenderer(color);
+        UpdateVisualRotation(true);
     }
 
     public void SetMoveDirection(Vector2 direction)
@@ -56,6 +63,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         UpdateVisualRotation();
         var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
         transform.position = _board.ClampWorld(nextWorldPosition);
+        UpdateTrailVisual();
         var nextCell = _board.GetCellFromWorld(transform.position);
         if (nextCell == CurrentCell)
         {
@@ -79,7 +87,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     public bool HasTrailAt(Vector2Int cell)
     {
-        return _trailViews.ContainsKey(cell);
+        return _trailLookup.Contains(cell);
     }
 
     public void ResolveClosedLoop()
@@ -115,38 +123,27 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     private bool AddTrailCell(Vector2Int cell)
     {
-        if (_trailViews.ContainsKey(cell))
+        if (_trailLookup.Contains(cell))
         {
             return true;
         }
 
         _trailCells.Add(cell);
-
-        var trailObject = new GameObject(Faction + "_Trail_" + cell.x + "_" + cell.y);
-        trailObject.transform.SetParent(transform.parent, false);
-        trailObject.transform.position = _board.GetWorldPosition(cell) + new Vector3(0f, 0f, -0.05f);
-        trailObject.transform.localScale = Vector3.one * (_board.CellSize * 0.38f);
-
-        var renderer = trailObject.AddComponent<SpriteRenderer>();
-        renderer.sprite = _sprite;
-        renderer.color = Faction == PaperFaction.Player
-            ? new Color(0.25f, 1f, 1f, 1f)
-            : new Color(1f, 0.75f, 0.25f, 1f);
-        renderer.sortingOrder = 12;
-
-        _trailViews[cell] = renderer;
+        _trailLookup.Add(cell);
         return false;
     }
 
     private void ClearTrail()
     {
-        foreach (var pair in _trailViews)
-        {
-            Destroy(pair.Value.gameObject);
-        }
-
-        _trailViews.Clear();
+        _trailLookup.Clear();
         _trailCells.Clear();
+        _trailWorldPoints.Clear();
+
+        if (_trailRenderer != null)
+        {
+            _trailRenderer.positionCount = 0;
+            _trailRenderer.enabled = false;
+        }
     }
 
     private void UpdateVisualRotation(bool snap = false)
@@ -163,6 +160,67 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             : Mathf.MoveTowardsAngle(currentAngle, targetAngle, TurnSpeed * Time.deltaTime);
 
         transform.rotation = Quaternion.Euler(0f, 0f, nextAngle);
+    }
+
+    private void CreateTrailRenderer(Color color)
+    {
+        var trailObject = new GameObject(Faction + "_Trail");
+        trailObject.transform.SetParent(transform.parent, false);
+
+        _trailRenderer = trailObject.AddComponent<LineRenderer>();
+        _trailRenderer.material = new Material(Shader.Find("Sprites/Default"));
+        _trailRenderer.textureMode = LineTextureMode.Stretch;
+        _trailRenderer.alignment = LineAlignment.TransformZ;
+        _trailRenderer.startWidth = _board.CellSize * 0.26f;
+        _trailRenderer.endWidth = _board.CellSize * 0.26f;
+        _trailRenderer.numCapVertices = 6;
+        _trailRenderer.numCornerVertices = 6;
+        _trailRenderer.startColor = color;
+        _trailRenderer.endColor = color;
+        _trailRenderer.sortingOrder = 12;
+        _trailRenderer.positionCount = 0;
+        _trailRenderer.enabled = false;
+    }
+
+    private void UpdateTrailVisual()
+    {
+        if (!IsOutsideTerritory)
+        {
+            return;
+        }
+
+        var point = transform.position + new Vector3(0f, 0f, 0.02f);
+        if (_trailWorldPoints.Count == 0)
+        {
+            _trailWorldPoints.Add(point);
+            _trailWorldPoints.Add(point);
+            ApplyTrailPositions();
+            return;
+        }
+
+        var lastIndex = _trailWorldPoints.Count - 1;
+        if (Vector3.Distance(_trailWorldPoints[lastIndex - (_trailWorldPoints.Count > 1 ? 1 : 0)], point) >= TrailPointSpacing)
+        {
+            _trailWorldPoints.Insert(lastIndex, point);
+        }
+
+        _trailWorldPoints[_trailWorldPoints.Count - 1] = point;
+        ApplyTrailPositions();
+    }
+
+    private void ApplyTrailPositions()
+    {
+        if (_trailRenderer == null)
+        {
+            return;
+        }
+
+        _trailRenderer.enabled = _trailWorldPoints.Count > 1;
+        _trailRenderer.positionCount = _trailWorldPoints.Count;
+        for (var i = 0; i < _trailWorldPoints.Count; i++)
+        {
+            _trailRenderer.SetPosition(i, _trailWorldPoints[i]);
+        }
     }
 
     private static Sprite CreateSprite()
