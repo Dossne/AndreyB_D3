@@ -9,6 +9,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
     private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
+    private RectTransform _startButtonRect;
+    private bool _isLoading;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureBootstrap()
@@ -31,6 +33,25 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     {
         ConfigureCamera();
         CreateMenuUi();
+    }
+
+    private void Update()
+    {
+        if (_isLoading || _startButtonRect == null)
+        {
+            return;
+        }
+
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))
+        {
+            LoadGameplayScene();
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(0) && RectTransformUtility.RectangleContainsScreenPoint(_startButtonRect, Input.mousePosition, null))
+        {
+            LoadGameplayScene();
+        }
     }
 
     private void CreateMenuUi()
@@ -73,6 +94,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var image = buttonObject.AddComponent<Image>();
         image.color = new Color(0.18f, 0.72f, 0.42f, 1f);
 
+        _startButtonRect = rectTransform;
+
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
         button.onClick.AddListener(LoadGameplayScene);
@@ -101,8 +124,14 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         return text;
     }
 
-    private static void LoadGameplayScene()
+    private void LoadGameplayScene()
     {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        _isLoading = true;
         var buildIndex = SceneUtility.GetBuildIndexByScenePath(GameplayScenePath);
         if (buildIndex >= 0)
         {
