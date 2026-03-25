@@ -57,6 +57,16 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
         RefreshCell(coordinates);
     }
 
+    public TerritoryFaction GetOwner(Vector2Int coordinates)
+    {
+        if (!Contains(coordinates))
+        {
+            return TerritoryFaction.Neutral;
+        }
+
+        return _cells[coordinates.x, coordinates.y].Owner;
+    }
+
     public void SetResource(Vector2Int coordinates, TerritoryResourceType resourceType)
     {
         if (!Contains(coordinates))
@@ -66,6 +76,45 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
 
         _cells[coordinates.x, coordinates.y].ResourceType = resourceType;
         RefreshCell(coordinates);
+    }
+
+    public TerritoryResourceType GetResource(Vector2Int coordinates)
+    {
+        if (!Contains(coordinates))
+        {
+            return TerritoryResourceType.None;
+        }
+
+        return _cells[coordinates.x, coordinates.y].ResourceType;
+    }
+
+    public TerritoryResourceType ConsumeResource(Vector2Int coordinates)
+    {
+        if (!Contains(coordinates))
+        {
+            return TerritoryResourceType.None;
+        }
+
+        var cell = _cells[coordinates.x, coordinates.y];
+        var resourceType = cell.ResourceType;
+        cell.ResourceType = TerritoryResourceType.None;
+        RefreshCell(coordinates);
+        return resourceType;
+    }
+
+    public Vector2Int GetSpawnCell(TerritoryFaction faction)
+    {
+        if (faction == TerritoryFaction.Player)
+        {
+            return new Vector2Int(2, Height / 2);
+        }
+
+        if (faction == TerritoryFaction.Enemy)
+        {
+            return new Vector2Int(Width - 3, Height / 2);
+        }
+
+        return new Vector2Int(Width / 2, Height / 2);
     }
 
     private void CreateCells()
