@@ -81,7 +81,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _player.Tick(Time.deltaTime);
         for (var i = 0; i < _enemies.Count; i++)
         {
-            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            if (!IsEnemyActive(_enemies[i]))
             {
                 continue;
             }
@@ -112,7 +112,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         for (var i = 0; i < _enemies.Count; i++)
         {
             var enemy = _enemies[i];
-            if (enemy == actor)
+            if (!IsEnemyActive(enemy) || enemy == actor)
             {
                 continue;
             }
@@ -179,7 +179,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         for (var i = 0; i < _enemies.Count; i++)
         {
             var enemy = _enemies[i];
-            if (_eliminatedFactions.Contains(enemy.Faction))
+            if (!IsEnemyActive(enemy))
             {
                 continue;
             }
@@ -289,7 +289,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var enemyCells = 0;
         for (var i = 0; i < _enemies.Count; i++)
         {
-            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            if (!IsEnemyActive(_enemies[i]))
             {
                 continue;
             }
@@ -440,7 +440,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var activeEnemyCount = 0;
         for (var i = 0; i < _enemies.Count; i++)
         {
-            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            if (!IsEnemyActive(_enemies[i]))
             {
                 continue;
             }
@@ -702,6 +702,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             }
 
             _eliminatedFactions.Add(enemy.Faction);
+            enemy.Respawn();
             enemy.gameObject.SetActive(false);
         }
     }
@@ -714,7 +715,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         var enemy = _enemies[index];
-        if (_eliminatedFactions.Contains(enemy.Faction))
+        if (!IsEnemyActive(enemy))
         {
             return "OUT";
         }
@@ -736,13 +737,20 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         for (var i = 0; i < _enemies.Count; i++)
         {
-            if (_enemies[i].Faction == faction)
+            if (IsEnemyActive(_enemies[i]) && _enemies[i].Faction == faction)
             {
                 return _enemies[i];
             }
         }
 
         return null;
+    }
+
+    private bool IsEnemyActive(PaperPrototypeActor enemy)
+    {
+        return enemy != null
+            && enemy.gameObject.activeInHierarchy
+            && !_eliminatedFactions.Contains(enemy.Faction);
     }
 
     private static string GetBattleKey(PaperFaction firstFaction, PaperFaction secondFaction)
