@@ -5,6 +5,21 @@ using UnityEngine.UI;
 
 public sealed class PaperPrototypeGameController : MonoBehaviour
 {
+    private enum EnemyAiPhase
+    {
+        SeekResource,
+        SweepSide,
+        ReturnHome
+    }
+
+    private sealed class EnemyAiState
+    {
+        public EnemyAiPhase Phase;
+        public Vector2Int TargetCell;
+        public Vector2Int ResourceCell;
+        public Vector2Int PivotCell;
+    }
+
     private const float InputDeadZone = 0.2f;
     private const int GrowthCost = 1;
     private const int WinCellTarget = 220;
@@ -15,7 +30,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _status;
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
-    private readonly List<Vector2Int> _enemyTargetCells = new List<Vector2Int>();
+    private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
     private bool _isGameOver;
@@ -136,12 +151,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         for (var i = 0; i < _enemies.Count; i++)
         {
             var enemy = _enemies[i];
-            if (ShouldPickNewEnemyTarget(enemy, _enemyTargetCells[i]))
-            {
-                _enemyTargetCells[i] = ChooseEnemyTargetCell(enemy);
-            }
+            var aiState = _enemyAiStates[i];
+            UpdateEnemyAi(enemy, aiState);
 
-            var direction = (Vector2)(_board.GetWorldPosition(_enemyTargetCells[i]) - enemy.transform.position);
+            var direction = (Vector2)(_board.GetWorldPosition(aiState.TargetCell) - enemy.transform.position);
             if (direction.sqrMagnitude > 0.01f)
             {
                 enemy.SetMoveDirection(direction.normalized);
@@ -162,7 +175,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         var enemy = CreateActor(actorName, faction, _board.GetSpawnCell(faction), color);
         _enemies.Add(enemy);
-        _enemyTargetCells.Add(enemy.SpawnCell);
+        _enemyAiStates.Add(new EnemyAiState
+        {
+            Phase = EnemyAiPhase.ReturnHome,
+            TargetCell = enemy.SpawnCell,
+            ResourceCell = enemy.SpawnCell,
+            PivotCell = enemy.SpawnCell
+        });
         _lastEnemyGrowthRows[faction] = null;
     }
 
@@ -290,53 +309,109 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
-    private bool ShouldPickNewEnemyTarget(PaperPrototypeActor enemy, Vector2Int currentTargetCell)
+    private void UpdateEnemyAi(PaperPrototypeActor enemy, EnemyAiState aiState)
     {
-        if (enemy.CurrentCell == currentTargetCell)
-        {
-            return true;
-        }
-
-        if (enemy.IsOutsideTerritory && _board.GetOwner(currentTargetCell) == enemy.Faction)
-        {
-            return false;
-        }
-
-        if (enemy.IsOutsideTerritory && !_board.HasResource(currentTargetCell))
-        {
-            return true;
-        }
-
-        if (enemy.IsOutsideTerritory && enemy.TrailLength >= 8)
-        {
-            return _board.GetOwner(currentTargetCell) != enemy.Faction;
-        }
-
-        return !enemy.IsOutsideTerritory && _board.GetOwner(currentTargetCell) == enemy.Faction;
-    }
-
-    private Vector2Int ChooseEnemyTargetCell(PaperPrototypeActor enemy)
-    {
-        if (enemy.IsOutsideTerritory && (enemy.TrailLength >= 8 || _board.HasResource(enemy.CurrentCell)))
-        {
-            return enemy.SpawnCell;
-        }
-
-        if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var resourceCell))
-        {
-            return resourceCell;
-        }
-
         if (!enemy.IsOutsideTerritory)
         {
-            var preferred = FindNeutralCellNearPlayer(enemy);
-            if (preferred != enemy.SpawnCell)
+            if (aiState.Phase == EnemyAiPhase.ReturnHome
+                || aiState.TargetCell == enemy.CurrentCell
+                || _board.GetOwner(aiState.TargetCell) == enemy.Faction)
             {
-                return preferred;
+                PlanEnemyRun(enemy, aiState);
+            }
+
+            return;
+        }
+
+        switch (aiState.Phase)
+        {
+            case EnemyAiPhase.SeekResource:
+                if (enemy.CurrentCell == aiState.ResourceCell
+                    || enemy.TrailLength >= 6
+                    || (!_board.HasResource(aiState.ResourceCell) && enemy.TrailLength >= 3))
+                {
+                    aiState.Phase = EnemyAiPhase.SweepSide;
+                    aiState.TargetCell = aiState.PivotCell;
+                }
+
+                break;
+            case EnemyAiPhase.SweepSide:
+                if (enemy.CurrentCell == aiState.PivotCell
+                    || enemy.TrailLength >= 10
+                    || _board.GetOwner(aiState.PivotCell) == enemy.Faction)
+                {
+                    aiState.Phase = EnemyAiPhase.ReturnHome;
+                    aiState.TargetCell = enemy.SpawnCell;
+                }
+
+                break;
+            default:
+                aiState.TargetCell = enemy.SpawnCell;
+                break;
+        }
+
+        if (aiState.Phase == EnemyAiPhase.ReturnHome)
+        {
+            aiState.TargetCell = enemy.SpawnCell;
+        }
+    }
+
+    private void PlanEnemyRun(PaperPrototypeActor enemy, EnemyAiState aiState)
+    {
+        var resourceCell = enemy.SpawnCell;
+        if (!_board.TryGetClosestResourceCell(enemy.CurrentCell, out resourceCell))
+        {
+            resourceCell = FindNeutralCellNearPlayer(enemy);
+        }
+
+        aiState.Phase = EnemyAiPhase.SeekResource;
+        aiState.ResourceCell = resourceCell;
+        aiState.PivotCell = FindEnemyPivotCell(enemy, resourceCell);
+        aiState.TargetCell = resourceCell;
+    }
+
+    private Vector2Int FindEnemyPivotCell(PaperPrototypeActor enemy, Vector2Int resourceCell)
+    {
+        var delta = resourceCell - enemy.SpawnCell;
+        var primaryOffset = Mathf.Abs(delta.x) >= Mathf.Abs(delta.y) ? 3 : 4;
+        var secondaryOffset = 3;
+        var candidateOffsets = Mathf.Abs(delta.x) >= Mathf.Abs(delta.y)
+            ? new[]
+            {
+                new Vector2Int(0, primaryOffset),
+                new Vector2Int(0, -primaryOffset),
+                new Vector2Int(delta.x >= 0 ? -secondaryOffset : secondaryOffset, 0),
+                new Vector2Int(delta.x >= 0 ? -secondaryOffset : secondaryOffset, primaryOffset / 2)
+            }
+            : new[]
+            {
+                new Vector2Int(primaryOffset, 0),
+                new Vector2Int(-primaryOffset, 0),
+                new Vector2Int(0, delta.y >= 0 ? -secondaryOffset : secondaryOffset),
+                new Vector2Int(primaryOffset / 2, delta.y >= 0 ? -secondaryOffset : secondaryOffset)
+            };
+
+        var fallbackCell = enemy.SpawnCell;
+        for (var i = 0; i < candidateOffsets.Length; i++)
+        {
+            var candidate = resourceCell + candidateOffsets[i];
+            if (!_board.Contains(candidate) || candidate == resourceCell)
+            {
+                continue;
+            }
+
+            if (_board.GetOwner(candidate) == PaperFaction.Neutral)
+            {
+                return candidate;
+            }
+
+            if (_board.GetOwner(candidate) != enemy.Faction)
+            {
+                fallbackCell = candidate;
             }
         }
 
-        return enemy.SpawnCell;
+        return fallbackCell;
     }
 
     private Vector2Int FindNeutralCellNearPlayer(PaperPrototypeActor enemy)
