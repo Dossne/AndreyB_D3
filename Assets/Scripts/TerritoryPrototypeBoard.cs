@@ -344,7 +344,13 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
         texture.SetPixel(0, 0, Color.white);
         texture.Apply();
 
-        return Sprite.Create(texture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, 1f, 1f),
+            new Vector2(0.5f, 0.5f),
+            1f,
+            0u,
+            SpriteMeshType.FullRect);
     }
 
     private int GetNearestResourceDistance(Vector2Int origin)
