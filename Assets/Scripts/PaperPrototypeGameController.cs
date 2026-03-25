@@ -11,6 +11,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private PaperPrototypeActor _player;
     private PaperPrototypeActor _enemy;
     private TextMesh _status;
+    private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private Vector2Int _enemyTargetCell;
     private bool _isGameOver;
@@ -23,6 +24,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _enemyTargetCell = _enemy.SpawnCell;
         CreateRuntimeUi();
         CreateStatus();
+        CreateResourceCounter();
     }
 
     private void Update()
@@ -39,6 +41,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _enemy.Tick(Time.deltaTime);
 
         UpdateStatus();
+        UpdateResourceCounter();
         CheckWinState();
     }
 
@@ -175,6 +178,20 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.color = Color.white;
     }
 
+    private void CreateResourceCounter()
+    {
+        var textObject = new GameObject("Resource Counter");
+        textObject.transform.SetParent(transform, false);
+        textObject.transform.position = new Vector3(-6.8f, 6.7f, -1f);
+
+        _resourceCounter = textObject.AddComponent<TextMesh>();
+        _resourceCounter.fontSize = 42;
+        _resourceCounter.characterSize = 0.08f;
+        _resourceCounter.anchor = TextAnchor.UpperLeft;
+        _resourceCounter.alignment = TextAlignment.Left;
+        _resourceCounter.color = new Color(0.45f, 0.95f, 0.35f, 1f);
+    }
+
     private void UpdateStatus()
     {
         var playerCells = _board.CountOwnedCells(PaperFaction.Player);
@@ -184,8 +201,20 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.text =
             "Move: Stick / WASD / Arrows\n" +
             "Player: " + playerCells + " (" + Mathf.RoundToInt((playerCells / (float)totalCells) * 100f) + "%)" +
-            "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)\n" +
-            "Resources  P:" + _player.CollectedResources + "  E:" + _enemy.CollectedResources;
+            "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)";
+    }
+
+    private void UpdateResourceCounter()
+    {
+        if (_resourceCounter == null)
+        {
+            return;
+        }
+
+        _resourceCounter.text =
+            "Resources\n" +
+            "You: " + _player.CollectedResources + "\n" +
+            "Bot: " + _enemy.CollectedResources;
     }
 
     private void Kill(PaperPrototypeActor actor)
