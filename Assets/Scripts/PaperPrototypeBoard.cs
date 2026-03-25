@@ -158,10 +158,9 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return true;
     }
 
-    public bool TryCollectResourceAtWorldPosition(Vector3 worldPosition, float radius)
+    public bool TryCollectResourceAtWorldPosition(Vector3 worldPosition, Vector2 halfExtents)
     {
         var centerCell = GetCellFromWorld(worldPosition);
-        var radiusSqr = radius * radius;
 
         for (var offsetX = -1; offsetX <= 1; offsetX++)
         {
@@ -174,8 +173,12 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 }
 
                 var cellWorld = GetWorldPosition(cell);
-                var delta = new Vector2(worldPosition.x - cellWorld.x, worldPosition.y - cellWorld.y);
-                if (delta.sqrMagnitude <= radiusSqr && TryCollectResource(cell))
+                var deltaX = Mathf.Abs(worldPosition.x - cellWorld.x);
+                var deltaY = Mathf.Abs(worldPosition.y - cellWorld.y);
+                var overlapX = (CellSize * 0.5f) + halfExtents.x;
+                var overlapY = (CellSize * 0.5f) + halfExtents.y;
+
+                if (deltaX <= overlapX && deltaY <= overlapY && TryCollectResource(cell))
                 {
                     return true;
                 }

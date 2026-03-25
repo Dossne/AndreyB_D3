@@ -5,7 +5,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 {
     private const float MoveSpeed = 2f;
     private const float TurnSpeed = 540f;
-    private const float ResourcePickupRadiusMultiplier = 0.42f;
+    private const float ResourcePickupHalfExtentMultiplier = 0.3f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
@@ -87,7 +87,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     public bool TryCollectNearbyResource()
     {
-        return _board.TryCollectResourceAtWorldPosition(transform.position, _board.CellSize * ResourcePickupRadiusMultiplier);
+        var halfExtents = Vector2.one * (_board.CellSize * ResourcePickupHalfExtentMultiplier);
+        return _board.TryCollectResourceAtWorldPosition(transform.position, halfExtents);
     }
 
     public void ResolveClosedLoop()
