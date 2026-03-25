@@ -3,6 +3,14 @@ using UnityEngine;
 
 public sealed class PaperPrototypeBoard : MonoBehaviour
 {
+    private struct GrowthCandidate
+    {
+        public Vector2Int Cell;
+        public int TargetDistance;
+        public int SpawnDistance;
+        public int Support;
+    }
+
     private sealed class CellData
     {
         public PaperFaction Owner;
@@ -147,13 +155,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
-    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, out Vector2Int growthCell)
+    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, Vector2Int? lastGrowthCell, out Vector2Int growthCell)
     {
         growthCell = default;
-        var found = false;
-        var bestSpawnDistance = int.MaxValue;
+        var candidates = new List<GrowthCandidate>();
         var bestTargetBias = int.MaxValue;
-        var bestSupport = int.MinValue;
 
         for (var x = 0; x < Width; x++)
         {
@@ -176,23 +182,59 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                     var spawnDistance = Mathf.Abs(candidate.x - GetSpawnCell(faction).x) + Mathf.Abs(candidate.y - GetSpawnCell(faction).y);
                     var targetDistance = Mathf.Abs(candidate.x - targetCell.x) + Mathf.Abs(candidate.y - targetCell.y);
                     var support = CountAdjacentOwnedCells(candidate, faction);
-
-                    if (!found
-                        || targetDistance < bestTargetBias
-                        || (targetDistance == bestTargetBias && support > bestSupport)
-                        || (targetDistance == bestTargetBias && support == bestSupport && spawnDistance < bestSpawnDistance))
+                    bestTargetBias = Mathf.Min(bestTargetBias, targetDistance);
+                    candidates.Add(new GrowthCandidate
                     {
-                        found = true;
-                        growthCell = candidate;
-                        bestTargetBias = targetDistance;
-                        bestSupport = support;
-                        bestSpawnDistance = spawnDistance;
-                    }
+                        Cell = candidate,
+                        TargetDistance = targetDistance,
+                        SpawnDistance = spawnDistance,
+                        Support = support
+                    });
                 }
             }
         }
 
-        return found;
+        if (candidates.Count == 0)
+        {
+            return false;
+        }
+
+        var bestSupport = int.MinValue;
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (candidates[i].TargetDistance <= bestTargetBias + 1)
+            {
+                bestSupport = Mathf.Max(bestSupport, candidates[i].Support);
+            }
+        }
+
+        var hasLastGrowthCell = lastGrowthCell.HasValue;
+        var bestSpreadDistance = int.MinValue;
+        var bestSpawnDistance = int.MaxValue;
+
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var candidate = candidates[i];
+            if (candidate.TargetDistance > bestTargetBias + 1 || candidate.Support < bestSupport)
+            {
+                continue;
+            }
+
+            var spreadDistance = hasLastGrowthCell
+                ? Mathf.Abs(candidate.Cell.x - lastGrowthCell.Value.x) + Mathf.Abs(candidate.Cell.y - lastGrowthCell.Value.y)
+                : 0;
+
+            if (!hasLastGrowthCell
+                ? candidate.SpawnDistance < bestSpawnDistance
+                : spreadDistance > bestSpreadDistance || (spreadDistance == bestSpreadDistance && candidate.SpawnDistance < bestSpawnDistance))
+            {
+                growthCell = candidate.Cell;
+                bestSpreadDistance = spreadDistance;
+                bestSpawnDistance = candidate.SpawnDistance;
+            }
+        }
+
+        return true;
     }
 
     public bool HasResource(Vector2Int cell)
