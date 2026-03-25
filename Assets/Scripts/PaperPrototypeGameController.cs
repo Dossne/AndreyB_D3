@@ -8,7 +8,6 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private enum EnemyAiPhase
     {
         SeekResource,
-        SweepSide,
         ReturnHome
     }
 
@@ -17,7 +16,6 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
         public Vector2Int ResourceCell;
-        public Vector2Int PivotCell;
     }
 
     private const float InputDeadZone = 0.2f;
@@ -179,8 +177,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
-            ResourceCell = enemy.SpawnCell,
-            PivotCell = enemy.SpawnCell
+            ResourceCell = enemy.SpawnCell
         });
         _lastEnemyGrowthRows[faction] = null;
     }
@@ -328,17 +325,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             case EnemyAiPhase.SeekResource:
                 if (enemy.CurrentCell == aiState.ResourceCell
                     || enemy.TrailLength >= 6
-                    || (!_board.HasResource(aiState.ResourceCell) && enemy.TrailLength >= 3))
-                {
-                    aiState.Phase = EnemyAiPhase.SweepSide;
-                    aiState.TargetCell = aiState.PivotCell;
-                }
-
-                break;
-            case EnemyAiPhase.SweepSide:
-                if (enemy.CurrentCell == aiState.PivotCell
-                    || enemy.TrailLength >= 10
-                    || _board.GetOwner(aiState.PivotCell) == enemy.Faction)
+                    || (!_board.HasResource(aiState.ResourceCell) && enemy.TrailLength >= 2))
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
                     aiState.TargetCell = enemy.SpawnCell;
@@ -366,52 +353,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         aiState.Phase = EnemyAiPhase.SeekResource;
         aiState.ResourceCell = resourceCell;
-        aiState.PivotCell = FindEnemyPivotCell(enemy, resourceCell);
         aiState.TargetCell = resourceCell;
-    }
-
-    private Vector2Int FindEnemyPivotCell(PaperPrototypeActor enemy, Vector2Int resourceCell)
-    {
-        var delta = resourceCell - enemy.SpawnCell;
-        var primaryOffset = Mathf.Abs(delta.x) >= Mathf.Abs(delta.y) ? 3 : 4;
-        var secondaryOffset = 3;
-        var candidateOffsets = Mathf.Abs(delta.x) >= Mathf.Abs(delta.y)
-            ? new[]
-            {
-                new Vector2Int(0, primaryOffset),
-                new Vector2Int(0, -primaryOffset),
-                new Vector2Int(delta.x >= 0 ? -secondaryOffset : secondaryOffset, 0),
-                new Vector2Int(delta.x >= 0 ? -secondaryOffset : secondaryOffset, primaryOffset / 2)
-            }
-            : new[]
-            {
-                new Vector2Int(primaryOffset, 0),
-                new Vector2Int(-primaryOffset, 0),
-                new Vector2Int(0, delta.y >= 0 ? -secondaryOffset : secondaryOffset),
-                new Vector2Int(primaryOffset / 2, delta.y >= 0 ? -secondaryOffset : secondaryOffset)
-            };
-
-        var fallbackCell = enemy.SpawnCell;
-        for (var i = 0; i < candidateOffsets.Length; i++)
-        {
-            var candidate = resourceCell + candidateOffsets[i];
-            if (!_board.Contains(candidate) || candidate == resourceCell)
-            {
-                continue;
-            }
-
-            if (_board.GetOwner(candidate) == PaperFaction.Neutral)
-            {
-                return candidate;
-            }
-
-            if (_board.GetOwner(candidate) != enemy.Faction)
-            {
-                fallbackCell = candidate;
-            }
-        }
-
-        return fallbackCell;
     }
 
     private Vector2Int FindNeutralCellNearPlayer(PaperPrototypeActor enemy)
