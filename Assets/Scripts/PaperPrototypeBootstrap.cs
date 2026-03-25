@@ -1,11 +1,19 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-1000)]
 public sealed class PaperPrototypeBootstrap : MonoBehaviour
 {
+    private const string GameplaySceneName = "SampleScene";
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureBootstrap()
     {
+        if (SceneManager.GetActiveScene().name != GameplaySceneName)
+        {
+            return;
+        }
+
         if (FindFirstObjectByType<PaperPrototypeBootstrap>() != null)
         {
             return;
