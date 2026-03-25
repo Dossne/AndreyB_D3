@@ -297,6 +297,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return true;
         }
 
+        if (enemy.IsOutsideTerritory && !_board.HasResource(currentTargetCell))
+        {
+            return true;
+        }
+
         if (enemy.IsOutsideTerritory && enemy.TrailLength >= 8)
         {
             return _board.GetOwner(currentTargetCell) != enemy.Faction;
@@ -307,9 +312,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private Vector2Int ChooseEnemyTargetCell(PaperPrototypeActor enemy)
     {
-        if (enemy.IsOutsideTerritory && enemy.TrailLength >= 8)
+        if (enemy.IsOutsideTerritory && (enemy.TrailLength >= 8 || _board.HasResource(enemy.CurrentCell)))
         {
             return enemy.SpawnCell;
+        }
+
+        if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var resourceCell))
+        {
+            return resourceCell;
         }
 
         if (!enemy.IsOutsideTerritory)

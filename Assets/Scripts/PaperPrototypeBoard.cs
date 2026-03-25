@@ -230,6 +230,37 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return true;
     }
 
+    public bool TryGetClosestResourceCell(Vector2Int origin, out Vector2Int resourceCell)
+    {
+        resourceCell = default;
+        var foundResource = false;
+        var bestDistance = int.MaxValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (!_cells[x, y].HasResource)
+                {
+                    continue;
+                }
+
+                var candidate = new Vector2Int(x, y);
+                var distance = Mathf.Abs(origin.x - candidate.x) + Mathf.Abs(origin.y - candidate.y);
+                if (foundResource && distance >= bestDistance)
+                {
+                    continue;
+                }
+
+                foundResource = true;
+                bestDistance = distance;
+                resourceCell = candidate;
+            }
+        }
+
+        return foundResource;
+    }
+
     public int CollectResources(IEnumerable<Vector2Int> cells)
     {
         var collectedCount = 0;
