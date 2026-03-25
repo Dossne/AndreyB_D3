@@ -61,7 +61,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void HandlePlayerInput()
     {
-        var direction = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+        var direction = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
         if (direction.magnitude >= InputDeadZone)
         {
             _player.SetMoveDirection(direction);

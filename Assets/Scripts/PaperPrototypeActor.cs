@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class PaperPrototypeActor : MonoBehaviour
 {
     private const float MoveSpeed = 2f;
+    private const float TurnSpeed = 540f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
@@ -52,6 +53,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public void Tick(float deltaTime)
     {
         EnteredExistingTrailCell = false;
+        UpdateVisualRotation();
         var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
         transform.position = _board.ClampWorld(nextWorldPosition);
         var nextCell = _board.GetCellFromWorld(transform.position);
@@ -71,6 +73,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         CurrentCell = SpawnCell;
         transform.position = _board.GetWorldPosition(SpawnCell) + new Vector3(0f, 0f, -0.1f);
         _moveDirection = Faction == PaperFaction.Player ? Vector2.right : Vector2.left;
+        UpdateVisualRotation(true);
         IsOutsideTerritory = false;
     }
 
@@ -139,6 +142,22 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
         _trailViews.Clear();
         _trailCells.Clear();
+    }
+
+    private void UpdateVisualRotation(bool snap = false)
+    {
+        if (_moveDirection.sqrMagnitude <= 0.0001f)
+        {
+            return;
+        }
+
+        var targetAngle = Mathf.Atan2(_moveDirection.y, _moveDirection.x) * Mathf.Rad2Deg;
+        var currentAngle = transform.eulerAngles.z;
+        var nextAngle = snap
+            ? targetAngle
+            : Mathf.MoveTowardsAngle(currentAngle, targetAngle, TurnSpeed * Time.deltaTime);
+
+        transform.rotation = Quaternion.Euler(0f, 0f, nextAngle);
     }
 
     private static Sprite CreateSprite()
