@@ -287,6 +287,36 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return collectedCount;
     }
 
+    public int CollectNearbyAttackResources(Vector3 worldPosition, float radius, PaperFaction faction)
+    {
+        var collectedCount = 0;
+        var sqrRadius = radius * radius;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var cell = _cells[x, y];
+                if (!cell.HasAttackResource || cell.Owner != faction)
+                {
+                    continue;
+                }
+
+                var distance = (GetWorldPosition(new Vector2Int(x, y)) - worldPosition).sqrMagnitude;
+                if (distance > sqrRadius)
+                {
+                    continue;
+                }
+
+                cell.HasAttackResource = false;
+                collectedCount++;
+                RefreshCell(new Vector2Int(x, y));
+            }
+        }
+
+        return collectedCount;
+    }
+
     public List<FrontierSegment> GetFrontierSegments()
     {
         var segments = new List<FrontierSegment>();

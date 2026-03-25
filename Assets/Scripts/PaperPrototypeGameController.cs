@@ -278,10 +278,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         _resourceCounter.text =
             "Resources\n" +
-            "You: " + _player.CollectedResources + "\n" +
-            "Bot A: " + (_enemies.Count > 0 ? _enemies[0].CollectedResources : 0) + "\n" +
-            "Bot B: " + (_enemies.Count > 1 ? _enemies[1].CollectedResources : 0) + "\n" +
-            "Bot C: " + (_enemies.Count > 2 ? _enemies[2].CollectedResources : 0) + "\n" +
+            "You: " + _player.CollectedResources + " | ATK " + _player.AttackResources + "\n" +
+            "Bot A: " + (_enemies.Count > 0 ? _enemies[0].CollectedResources : 0) + " | ATK " + (_enemies.Count > 0 ? _enemies[0].AttackResources : 0) + "\n" +
+            "Bot B: " + (_enemies.Count > 1 ? _enemies[1].CollectedResources : 0) + " | ATK " + (_enemies.Count > 1 ? _enemies[1].AttackResources : 0) + "\n" +
+            "Bot C: " + (_enemies.Count > 2 ? _enemies[2].CollectedResources : 0) + " | ATK " + (_enemies.Count > 2 ? _enemies[2].AttackResources : 0) + "\n" +
             "Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
     }
 

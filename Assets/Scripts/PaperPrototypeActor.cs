@@ -6,6 +6,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float MoveSpeed = 2f;
     private const float TurnSpeed = 540f;
     private const float TrailPointSpacing = 0.12f;
+    private const float AttackMagnetRadius = 0.65f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
@@ -26,6 +27,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public int TrailLength => _trailCells.Count;
     public int CollectedResources { get; private set; }
     public int StoredGrowthResources { get; private set; }
+    public int AttackResources { get; private set; }
 
     public void Initialize(PaperPrototypeGameController controller, PaperPrototypeBoard board, PaperFaction faction, Vector2Int spawnCell, Color color)
     {
@@ -64,6 +66,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         UpdateVisualRotation();
         var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
         transform.position = _board.ClampWorld(nextWorldPosition);
+        CollectAttackResources();
         UpdateTrailVisual();
         var nextCell = _board.GetCellFromWorld(transform.position);
         if (nextCell == CurrentCell)
@@ -279,5 +282,16 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         }
 
         StoredGrowthResources += cost;
+    }
+
+    private void CollectAttackResources()
+    {
+        var collected = _board.CollectNearbyAttackResources(transform.position, _board.CellSize * AttackMagnetRadius, Faction);
+        if (collected <= 0)
+        {
+            return;
+        }
+
+        AttackResources += collected;
     }
 }
