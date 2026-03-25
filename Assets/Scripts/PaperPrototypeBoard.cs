@@ -151,8 +151,9 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         growthCell = default;
         var found = false;
-        var bestDistance = int.MaxValue;
+        var bestSpawnDistance = int.MaxValue;
         var bestTargetBias = int.MaxValue;
+        var bestSupport = int.MinValue;
 
         for (var x = 0; x < Width; x++)
         {
@@ -174,13 +175,18 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
                     var spawnDistance = Mathf.Abs(candidate.x - GetSpawnCell(faction).x) + Mathf.Abs(candidate.y - GetSpawnCell(faction).y);
                     var targetDistance = Mathf.Abs(candidate.x - targetCell.x) + Mathf.Abs(candidate.y - targetCell.y);
+                    var support = CountAdjacentOwnedCells(candidate, faction);
 
-                    if (!found || targetDistance < bestTargetBias || (targetDistance == bestTargetBias && spawnDistance < bestDistance))
+                    if (!found
+                        || targetDistance < bestTargetBias
+                        || (targetDistance == bestTargetBias && support > bestSupport)
+                        || (targetDistance == bestTargetBias && support == bestSupport && spawnDistance < bestSpawnDistance))
                     {
                         found = true;
                         growthCell = candidate;
                         bestTargetBias = targetDistance;
-                        bestDistance = spawnDistance;
+                        bestSupport = support;
+                        bestSpawnDistance = spawnDistance;
                     }
                 }
             }
@@ -336,6 +342,21 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         visited[cell.x, cell.y] = true;
         queue.Enqueue(cell);
+    }
+
+    private int CountAdjacentOwnedCells(Vector2Int cell, PaperFaction faction)
+    {
+        var count = 0;
+        for (var i = 0; i < NeighborOffsets.Length; i++)
+        {
+            var neighbor = cell + NeighborOffsets[i];
+            if (Contains(neighbor) && GetOwner(neighbor) == faction)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private void RefreshAll()
