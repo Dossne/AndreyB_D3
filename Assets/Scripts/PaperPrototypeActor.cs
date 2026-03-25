@@ -17,6 +17,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private Vector2 _moveDirection;
     private Sprite _sprite;
     private LineRenderer _trailRenderer;
+    private float _attackResourceCharge;
 
     public PaperFaction Faction { get; private set; }
     public Vector2Int CurrentCell { get; private set; }
@@ -27,7 +28,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public int TrailLength => _trailCells.Count;
     public int CollectedResources { get; private set; }
     public int StoredGrowthResources { get; private set; }
-    public int AttackResources { get; private set; }
+    public int AttackResources => Mathf.FloorToInt(_attackResourceCharge);
+    public float AttackCharge => _attackResourceCharge;
 
     public void Initialize(PaperPrototypeGameController controller, PaperPrototypeBoard board, PaperFaction faction, Vector2Int spawnCell, Color color)
     {
@@ -284,6 +286,26 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         StoredGrowthResources += cost;
     }
 
+    public void AddAttackResources(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        _attackResourceCharge += amount;
+    }
+
+    public void DrainAttackResources(float amount)
+    {
+        if (amount <= 0f)
+        {
+            return;
+        }
+
+        _attackResourceCharge = Mathf.Max(0f, _attackResourceCharge - amount);
+    }
+
     private void CollectAttackResources()
     {
         var collected = _board.CollectNearbyAttackResources(transform.position, _board.CellSize * AttackMagnetRadius, Faction);
@@ -292,6 +314,6 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             return;
         }
 
-        AttackResources += collected;
+        AddAttackResources(collected);
     }
 }

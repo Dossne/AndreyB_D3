@@ -18,9 +18,26 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public Vector2Int ResourceCell;
     }
 
+    private sealed class FrontierBattleState
+    {
+        public PaperFaction FirstFaction;
+        public PaperFaction SecondFaction;
+        public float TickTimer;
+        public TextMesh CounterText;
+    }
+
+    private struct FrontierPairInfo
+    {
+        public PaperFaction FirstFaction;
+        public PaperFaction SecondFaction;
+        public Vector3 Center;
+    }
+
     private const float InputDeadZone = 0.2f;
     private const int GrowthCost = 1;
     private const int WinCellTarget = 220;
+    private const float FrontierAttackDrainPerSecond = 10f;
+    private const float FrontierAttackTickInterval = 1f;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -30,6 +47,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
+    private readonly Dictionary<string, FrontierBattleState> _frontierBattles = new Dictionary<string, FrontierBattleState>();
     private Transform _frontierRoot;
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
@@ -64,6 +82,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             _enemies[i].Tick(Time.deltaTime);
         }
 
+        UpdateFrontierBattles(Time.deltaTime);
         RefreshFrontiers();
         UpdateStatus();
         UpdateResourceCounter();
@@ -300,6 +319,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             if (_board.TryGetGrowthCellToward(actor.Faction, lastGrowthRow, out var growthCell, out var selectedRow))
             {
                 _board.SetOwner(growthCell, actor.Faction);
+                actor.AddAttackResources(1);
                 if (actor == _player)
                 {
                     _lastPlayerGrowthRow = selectedRow;
@@ -405,6 +425,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             enemyCells += _board.CountOwnedCells(_enemies[i].Faction);
         }
 
+        if (playerCells <= 0)
+        {
+            _isGameOver = true;
+            _status.text = "Player Lost\nNo Cells Remaining";
+            return;
+        }
+
         if (playerCells < WinCellTarget && enemyCells < WinCellTarget)
         {
             return;
@@ -444,6 +471,141 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
+    private void UpdateFrontierBattles(float deltaTime)
+    {
+        var activePairs = BuildActiveFrontierPairs();
+        SyncFrontierBattleStates(activePairs);
+
+        foreach (var activePair in activePairs)
+        {
+            var battleKey = GetBattleKey(activePair.FirstFaction, activePair.SecondFaction);
+            var battle = _frontierBattles[battleKey];
+            battle.TickTimer += deltaTime;
+            while (battle.TickTimer >= FrontierAttackTickInterval)
+            {
+                battle.TickTimer -= FrontierAttackTickInterval;
+                ResolveFrontierAttackTick(battle);
+            }
+
+            if (battle.CounterText != null)
+            {
+                battle.CounterText.gameObject.SetActive(true);
+                battle.CounterText.transform.position = activePair.Center + new Vector3(0f, 0.45f, -0.35f);
+                battle.CounterText.text = GetFactionLabel(battle.FirstFaction) + " " + GetActor(battle.FirstFaction).AttackResources +
+                    " / " + GetActor(battle.SecondFaction).AttackResources + " " + GetFactionLabel(battle.SecondFaction);
+            }
+        }
+    }
+
+    private void ResolveFrontierAttackTick(FrontierBattleState battle)
+    {
+        var firstActor = GetActor(battle.FirstFaction);
+        var secondActor = GetActor(battle.SecondFaction);
+        if (firstActor == null || secondActor == null)
+        {
+            return;
+        }
+
+        firstActor.DrainAttackResources(FrontierAttackDrainPerSecond);
+        secondActor.DrainAttackResources(FrontierAttackDrainPerSecond);
+
+        if (firstActor.AttackCharge <= 0f)
+        {
+            _board.TryRemoveFrontierCell(battle.FirstFaction, battle.SecondFaction);
+        }
+
+        if (secondActor.AttackCharge <= 0f)
+        {
+            _board.TryRemoveFrontierCell(battle.SecondFaction, battle.FirstFaction);
+        }
+    }
+
+    private List<FrontierPairInfo> BuildActiveFrontierPairs()
+    {
+        var pairCenters = new Dictionary<string, Vector3>();
+        var pairCounts = new Dictionary<string, int>();
+        var pairFactions = new Dictionary<string, FrontierPairInfo>();
+        var segments = _board.GetFrontierSegments();
+
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            var key = GetBattleKey(segment.FirstFaction, segment.SecondFaction);
+            var midpoint = (segment.Start + segment.End) * 0.5f;
+            if (!pairCenters.ContainsKey(key))
+            {
+                pairCenters[key] = midpoint;
+                pairCounts[key] = 1;
+                var factions = SortPair(segment.FirstFaction, segment.SecondFaction);
+                pairFactions[key] = new FrontierPairInfo
+                {
+                    FirstFaction = factions.FirstFaction,
+                    SecondFaction = factions.SecondFaction
+                };
+                continue;
+            }
+
+            pairCenters[key] += midpoint;
+            pairCounts[key]++;
+        }
+
+        var result = new List<FrontierPairInfo>();
+        foreach (var entry in pairCenters)
+        {
+            var pairInfo = pairFactions[entry.Key];
+            pairInfo.Center = entry.Value / pairCounts[entry.Key];
+            result.Add(pairInfo);
+        }
+
+        return result;
+    }
+
+    private void SyncFrontierBattleStates(List<FrontierPairInfo> activePairs)
+    {
+        var activeKeys = new HashSet<string>();
+        for (var i = 0; i < activePairs.Count; i++)
+        {
+            var activePair = activePairs[i];
+            var key = GetBattleKey(activePair.FirstFaction, activePair.SecondFaction);
+            activeKeys.Add(key);
+            if (_frontierBattles.ContainsKey(key))
+            {
+                continue;
+            }
+
+            var battle = new FrontierBattleState
+            {
+                FirstFaction = activePair.FirstFaction,
+                SecondFaction = activePair.SecondFaction,
+                TickTimer = 0f,
+                CounterText = CreateFrontierCounterText(key)
+            };
+
+            _frontierBattles[key] = battle;
+        }
+
+        foreach (var entry in _frontierBattles)
+        {
+            if (entry.Value.CounterText != null)
+            {
+                entry.Value.CounterText.gameObject.SetActive(activeKeys.Contains(entry.Key));
+            }
+        }
+    }
+
+    private TextMesh CreateFrontierCounterText(string key)
+    {
+        var textObject = new GameObject("FrontierCounter_" + key);
+        textObject.transform.SetParent(_frontierRoot, false);
+        var text = textObject.AddComponent<TextMesh>();
+        text.fontSize = 34;
+        text.characterSize = 0.07f;
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        text.color = Color.white;
+        return text;
+    }
+
     private void EnsureFrontierRendererCount(int requiredCount)
     {
         while (_frontierRenderers.Count < requiredCount)
@@ -473,5 +635,53 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         return new Color(1f, 0.55f, 0.25f, 1f);
+    }
+
+    private PaperPrototypeActor GetActor(PaperFaction faction)
+    {
+        if (_player.Faction == faction)
+        {
+            return _player;
+        }
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i].Faction == faction)
+            {
+                return _enemies[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static string GetBattleKey(PaperFaction firstFaction, PaperFaction secondFaction)
+    {
+        var pair = SortPair(firstFaction, secondFaction);
+        return ((int)pair.FirstFaction) + "_" + ((int)pair.SecondFaction);
+    }
+
+    private static FrontierPairInfo SortPair(PaperFaction firstFaction, PaperFaction secondFaction)
+    {
+        return (int)firstFaction < (int)secondFaction
+            ? new FrontierPairInfo { FirstFaction = firstFaction, SecondFaction = secondFaction }
+            : new FrontierPairInfo { FirstFaction = secondFaction, SecondFaction = firstFaction };
+    }
+
+    private static string GetFactionLabel(PaperFaction faction)
+    {
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return "P";
+            case PaperFaction.Enemy:
+                return "A";
+            case PaperFaction.EnemyTwo:
+                return "B";
+            case PaperFaction.EnemyThree:
+                return "C";
+            default:
+                return "?";
+        }
     }
 }

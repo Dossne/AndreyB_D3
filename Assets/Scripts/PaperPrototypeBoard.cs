@@ -112,6 +112,42 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         RefreshCell(cell);
     }
 
+    public bool TryRemoveFrontierCell(PaperFaction losingFaction, PaperFaction winningFaction)
+    {
+        var losingSpawn = GetSpawnCell(losingFaction);
+        var foundCell = false;
+        var bestCell = Vector2Int.zero;
+        var bestDistance = int.MinValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (GetOwner(cell) != losingFaction || !HasAdjacentFaction(cell, winningFaction))
+                {
+                    continue;
+                }
+
+                var distance = Mathf.Abs(cell.x - losingSpawn.x) + Mathf.Abs(cell.y - losingSpawn.y);
+                if (!foundCell || distance > bestDistance)
+                {
+                    foundCell = true;
+                    bestDistance = distance;
+                    bestCell = cell;
+                }
+            }
+        }
+
+        if (!foundCell)
+        {
+            return false;
+        }
+
+        SetOwner(bestCell, PaperFaction.Neutral);
+        return true;
+    }
+
     public void SetOwners(IEnumerable<Vector2Int> cells, PaperFaction faction)
     {
         foreach (var cell in cells)
@@ -642,6 +678,20 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         return count;
+    }
+
+    private bool HasAdjacentFaction(Vector2Int cell, PaperFaction faction)
+    {
+        for (var i = 0; i < NeighborOffsets.Length; i++)
+        {
+            var neighbor = cell + NeighborOffsets[i];
+            if (Contains(neighbor) && GetOwner(neighbor) == faction)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int GetNearestResourceDistance(Vector2Int origin)
