@@ -297,6 +297,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return true;
         }
 
+        if (enemy.IsOutsideTerritory && _board.GetOwner(currentTargetCell) == enemy.Faction)
+        {
+            return false;
+        }
+
         if (enemy.IsOutsideTerritory && !_board.HasResource(currentTargetCell))
         {
             return true;
