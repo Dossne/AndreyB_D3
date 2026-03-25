@@ -34,7 +34,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         Faction = faction;
         SpawnCell = spawnCell;
         CurrentCell = spawnCell;
-        _moveDirection = faction == PaperFaction.Player ? Vector2.right : Vector2.left;
+        _moveDirection = GetDefaultDirection(faction);
         _sprite = CreateSprite();
 
         var renderer = gameObject.AddComponent<SpriteRenderer>();
@@ -81,7 +81,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         ClearTrail();
         CurrentCell = SpawnCell;
         transform.position = _board.GetWorldPosition(SpawnCell) + new Vector3(0f, 0f, -0.1f);
-        _moveDirection = Faction == PaperFaction.Player ? Vector2.right : Vector2.left;
+        _moveDirection = GetDefaultDirection(Faction);
         UpdateVisualRotation(true);
         IsOutsideTerritory = false;
     }
@@ -222,6 +222,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         {
             _trailRenderer.SetPosition(i, _trailWorldPoints[i]);
         }
+    }
+
+    private static Vector2 GetDefaultDirection(PaperFaction faction)
+    {
+        return faction == PaperFaction.Player ? Vector2.right : Vector2.left;
     }
 
     private static Sprite CreateSprite()

@@ -57,7 +57,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
-        SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 7, 5, 5));
+        SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
+        SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
         SpawnRandomResources(InitialResourceCount);
         RefreshAll();
     }
@@ -125,9 +126,17 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     public Vector2Int GetSpawnCell(PaperFaction faction)
     {
-        return faction == PaperFaction.Player
-            ? new Vector2Int(4, 9)
-            : new Vector2Int(Width - 5, 9);
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return new Vector2Int(4, 9);
+            case PaperFaction.Enemy:
+                return new Vector2Int(Width - 5, 13);
+            case PaperFaction.EnemyTwo:
+                return new Vector2Int(Width - 5, 5);
+            default:
+                return new Vector2Int(Width / 2, Height / 2);
+        }
     }
 
     public int CountOwnedCells(PaperFaction faction)
@@ -394,6 +403,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 return new Color(0.25f, 0.8f, 0.95f, 1f);
             case PaperFaction.Enemy:
                 return new Color(0.98f, 0.45f, 0.2f, 1f);
+            case PaperFaction.EnemyTwo:
+                return new Color(0.95f, 0.28f, 0.62f, 1f);
             default:
                 return new Color(0.12f, 0.14f, 0.17f, 1f);
         }
