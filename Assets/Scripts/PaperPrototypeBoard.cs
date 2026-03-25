@@ -15,6 +15,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         public PaperFaction Owner;
         public bool HasResource;
+        public bool HasAttackResource;
         public SpriteRenderer Renderer;
     }
 
@@ -105,10 +106,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         _cells[cell.x, cell.y].Owner = faction;
-        if (faction != PaperFaction.Neutral)
-        {
-            _cells[cell.x, cell.y].HasResource = false;
-        }
+        _cells[cell.x, cell.y].HasResource = false;
+        _cells[cell.x, cell.y].HasAttackResource = false;
 
         RefreshCell(cell);
     }
@@ -224,6 +223,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     public bool HasResource(Vector2Int cell)
     {
         return Contains(cell) && _cells[cell.x, cell.y].HasResource;
+    }
+
+    public bool HasAttackResource(Vector2Int cell)
+    {
+        return Contains(cell) && _cells[cell.x, cell.y].HasAttackResource;
     }
 
     public bool TryCollectResource(Vector2Int cell)
@@ -414,19 +418,65 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RespawnResourcesOnGenerators()
     {
+        var frontierFactions = GetFrontierFactions();
+
         for (var i = 0; i < _resourceGeneratorCells.Count; i++)
         {
             var cell = _resourceGeneratorCells[i];
-            if (_cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
+            var owner = _cells[cell.x, cell.y].Owner;
+            var hasFrontier = owner != PaperFaction.Neutral && frontierFactions.Contains(owner);
+
+            if (owner == PaperFaction.Neutral)
             {
+                if (_cells[cell.x, cell.y].HasAttackResource)
+                {
+                    SetAttackResource(cell, false);
+                }
+
+                if (!_cells[cell.x, cell.y].HasResource)
+                {
+                    SetGrowthResource(cell, true);
+                }
+
                 continue;
             }
 
-            SetResource(cell, true);
+            if (_cells[cell.x, cell.y].HasResource)
+            {
+                SetGrowthResource(cell, false);
+            }
+
+            if (!hasFrontier)
+            {
+                if (_cells[cell.x, cell.y].HasAttackResource)
+                {
+                    SetAttackResource(cell, false);
+                }
+
+                continue;
+            }
+
+            if (!_cells[cell.x, cell.y].HasAttackResource)
+            {
+                SetAttackResource(cell, true);
+            }
         }
     }
 
-    private void SetResource(Vector2Int cell, bool hasResource)
+    private HashSet<PaperFaction> GetFrontierFactions()
+    {
+        var frontierFactions = new HashSet<PaperFaction>();
+        var frontierSegments = GetFrontierSegments();
+        for (var i = 0; i < frontierSegments.Count; i++)
+        {
+            frontierFactions.Add(frontierSegments[i].FirstFaction);
+            frontierFactions.Add(frontierSegments[i].SecondFaction);
+        }
+
+        return frontierFactions;
+    }
+
+    private void SetGrowthResource(Vector2Int cell, bool hasResource)
     {
         if (!Contains(cell))
         {
@@ -434,6 +484,27 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         _cells[cell.x, cell.y].HasResource = hasResource;
+        if (hasResource)
+        {
+            _cells[cell.x, cell.y].HasAttackResource = false;
+        }
+
+        RefreshCell(cell);
+    }
+
+    private void SetAttackResource(Vector2Int cell, bool hasAttackResource)
+    {
+        if (!Contains(cell))
+        {
+            return;
+        }
+
+        _cells[cell.x, cell.y].HasAttackResource = hasAttackResource;
+        if (hasAttackResource)
+        {
+            _cells[cell.x, cell.y].HasResource = false;
+        }
+
         RefreshCell(cell);
     }
 
@@ -580,14 +651,22 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RefreshCell(Vector2Int cell)
     {
-        _cells[cell.x, cell.y].Renderer.color = GetColor(_cells[cell.x, cell.y].Owner, _cells[cell.x, cell.y].HasResource);
+        _cells[cell.x, cell.y].Renderer.color = GetColor(
+            _cells[cell.x, cell.y].Owner,
+            _cells[cell.x, cell.y].HasResource,
+            _cells[cell.x, cell.y].HasAttackResource);
     }
 
-    private static Color GetColor(PaperFaction faction, bool hasResource)
+    private static Color GetColor(PaperFaction faction, bool hasResource, bool hasAttackResource)
     {
         if (hasResource && faction == PaperFaction.Neutral)
         {
             return new Color(0.45f, 0.95f, 0.35f, 1f);
+        }
+
+        if (hasAttackResource && faction != PaperFaction.Neutral)
+        {
+            return new Color(1f, 0.24f, 0.24f, 1f);
         }
 
         switch (faction)
