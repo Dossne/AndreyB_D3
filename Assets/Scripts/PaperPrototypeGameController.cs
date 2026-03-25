@@ -566,7 +566,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var attackerCells = _board.CountOwnedCells(attackerFaction);
         var defenderCells = _board.CountOwnedCells(defenderFaction);
         var territoryAdvantage = Mathf.Max(0, attackerCells - defenderCells);
-        return FrontierAttackDrainPerSecond + (territoryAdvantage * 0.1f);
+        return Mathf.Ceil(FrontierAttackDrainPerSecond + (territoryAdvantage * 0.1f));
     }
 
     private List<FrontierPairInfo> BuildActiveFrontierPairs()
