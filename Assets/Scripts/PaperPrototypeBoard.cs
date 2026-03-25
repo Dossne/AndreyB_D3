@@ -131,6 +131,62 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
+    public List<Vector2Int> CaptureEnclosedArea(PaperFaction faction, IReadOnlyCollection<Vector2Int> trailCells)
+    {
+        var blocked = new bool[Width, Height];
+        foreach (var trailCell in trailCells)
+        {
+            if (Contains(trailCell))
+            {
+                blocked[trailCell.x, trailCell.y] = true;
+            }
+        }
+
+        var visited = new bool[Width, Height];
+        var queue = new Queue<Vector2Int>();
+        EnqueueOuterEdges(faction, blocked, visited, queue);
+
+        var offsets = new[]
+        {
+            Vector2Int.up,
+            Vector2Int.right,
+            Vector2Int.down,
+            Vector2Int.left
+        };
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            for (var i = 0; i < offsets.Length; i++)
+            {
+                var next = current + offsets[i];
+                if (!Contains(next) || visited[next.x, next.y] || blocked[next.x, next.y] || GetOwner(next) == faction)
+                {
+                    continue;
+                }
+
+                visited[next.x, next.y] = true;
+                queue.Enqueue(next);
+            }
+        }
+
+        var captured = new List<Vector2Int>();
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (_cells[x, y].Owner == faction || blocked[x, y] || visited[x, y])
+                {
+                    continue;
+                }
+
+                captured.Add(new Vector2Int(x, y));
+            }
+        }
+
+        return captured;
+    }
+
     private void SeedTerritory(PaperFaction faction, RectInt rect)
     {
         for (var x = rect.xMin; x < rect.xMax; x++)
@@ -140,6 +196,32 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 SetOwner(new Vector2Int(x, y), faction);
             }
         }
+    }
+
+    private void EnqueueOuterEdges(PaperFaction faction, bool[,] blocked, bool[,] visited, Queue<Vector2Int> queue)
+    {
+        for (var x = 0; x < Width; x++)
+        {
+            TryEnqueue(new Vector2Int(x, 0), faction, blocked, visited, queue);
+            TryEnqueue(new Vector2Int(x, Height - 1), faction, blocked, visited, queue);
+        }
+
+        for (var y = 0; y < Height; y++)
+        {
+            TryEnqueue(new Vector2Int(0, y), faction, blocked, visited, queue);
+            TryEnqueue(new Vector2Int(Width - 1, y), faction, blocked, visited, queue);
+        }
+    }
+
+    private void TryEnqueue(Vector2Int cell, PaperFaction faction, bool[,] blocked, bool[,] visited, Queue<Vector2Int> queue)
+    {
+        if (!Contains(cell) || visited[cell.x, cell.y] || blocked[cell.x, cell.y] || GetOwner(cell) == faction)
+        {
+            return;
+        }
+
+        visited[cell.x, cell.y] = true;
+        queue.Enqueue(cell);
     }
 
     private void RefreshAll()

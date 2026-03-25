@@ -28,6 +28,27 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         UpdateStatus();
     }
 
+    public void ResolveCellEntry(PaperPrototypeActor actor)
+    {
+        var opponent = actor == _player ? _enemy : _player;
+
+        if (actor.IsOutsideTerritory && actor.EnteredExistingTrailCell)
+        {
+            Kill(actor);
+            return;
+        }
+
+        if (opponent.HasTrailAt(actor.CurrentCell))
+        {
+            Kill(opponent);
+        }
+    }
+
+    public void OnReturnedToTerritory(PaperPrototypeActor actor)
+    {
+        actor.ConvertTrailToTerritory();
+    }
+
     private void HandlePlayerInput()
     {
         var direction = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
@@ -78,7 +99,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var actorObject = new GameObject(actorName);
         actorObject.transform.SetParent(transform, false);
         var actor = actorObject.AddComponent<PaperPrototypeActor>();
-        actor.Initialize(_board, faction, spawnCell, color);
+        actor.Initialize(this, _board, faction, spawnCell, color);
         return actor;
     }
 
@@ -102,5 +123,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             "Move: Stick / WASD / Arrows\n" +
             "Player: " + _board.CountOwnedCells(PaperFaction.Player) +
             "   Enemy: " + _board.CountOwnedCells(PaperFaction.Enemy);
+    }
+
+    private void Kill(PaperPrototypeActor actor)
+    {
+        actor.Respawn();
     }
 }
