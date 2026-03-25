@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public sealed class PaperPrototypeGameController : MonoBehaviour
 {
@@ -9,6 +11,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private PaperPrototypeActor _player;
     private PaperPrototypeActor _enemy;
     private TextMesh _status;
+    private PaperPrototypeVirtualJoystick _virtualJoystick;
     private Vector2Int _enemyTargetCell;
     private bool _isGameOver;
 
@@ -18,6 +21,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
         _enemy = CreateActor("Enemy", PaperFaction.Enemy, board.GetSpawnCell(PaperFaction.Enemy), new Color(1f, 0.8f, 0.35f, 1f));
         _enemyTargetCell = _enemy.SpawnCell;
+        CreateRuntimeUi();
         CreateStatus();
     }
 
@@ -61,7 +65,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void HandlePlayerInput()
     {
-        var direction = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
+        var direction = _virtualJoystick != null ? _virtualJoystick.Value : Vector2.zero;
+        if (direction.magnitude >= InputDeadZone)
+        {
+            _player.SetMoveDirection(direction);
+            return;
+        }
+
+        direction = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
         if (direction.magnitude >= InputDeadZone)
         {
             _player.SetMoveDirection(direction);
@@ -116,6 +127,37 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var actor = actorObject.AddComponent<PaperPrototypeActor>();
         actor.Initialize(this, _board, faction, spawnCell, color);
         return actor;
+    }
+
+    private void CreateRuntimeUi()
+    {
+        var canvasObject = new GameObject("Runtime UI");
+        canvasObject.transform.SetParent(transform, false);
+
+        var canvas = canvasObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.pixelPerfect = true;
+
+        canvasObject.AddComponent<GraphicRaycaster>();
+        var scaler = canvasObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        EnsureEventSystem();
+        _virtualJoystick = PaperPrototypeVirtualJoystick.Create(canvasObject.transform);
+    }
+
+    private static void EnsureEventSystem()
+    {
+        if (FindFirstObjectByType<EventSystem>() != null)
+        {
+            return;
+        }
+
+        var eventSystemObject = new GameObject("EventSystem");
+        eventSystemObject.AddComponent<EventSystem>();
+        eventSystemObject.AddComponent<StandaloneInputModule>();
     }
 
     private void CreateStatus()
