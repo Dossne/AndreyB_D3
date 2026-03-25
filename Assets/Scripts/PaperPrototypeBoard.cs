@@ -158,6 +158,20 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return true;
     }
 
+    public int CollectResources(IEnumerable<Vector2Int> cells)
+    {
+        var collectedCount = 0;
+        foreach (var cell in cells)
+        {
+            if (TryCollectResource(cell))
+            {
+                collectedCount++;
+            }
+        }
+
+        return collectedCount;
+    }
+
     public List<Vector2Int> CaptureEnclosedArea(PaperFaction faction, IReadOnlyCollection<Vector2Int> trailCells)
     {
         var blocked = new bool[Width, Height];

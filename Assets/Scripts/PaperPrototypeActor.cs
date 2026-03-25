@@ -83,11 +83,15 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         return _trailViews.ContainsKey(cell);
     }
 
-    public void ConvertTrailToTerritory()
+    public void ResolveClosedLoop()
     {
-        _board.SetOwners(_trailCells, Faction);
         var capturedCells = _board.CaptureEnclosedArea(Faction, _trailCells);
-        _board.SetOwners(capturedCells, Faction);
+        var collected = _board.CollectResources(capturedCells);
+        if (collected > 0)
+        {
+            AddResources(collected);
+        }
+
         ClearTrail();
     }
 
@@ -178,5 +182,15 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public void AddResource()
     {
         CollectedResources++;
+    }
+
+    public void AddResources(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        CollectedResources += amount;
     }
 }

@@ -65,7 +65,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     public void OnReturnedToTerritory(PaperPrototypeActor actor)
     {
-        actor.ConvertTrailToTerritory();
+        actor.ResolveClosedLoop();
     }
 
     private void HandlePlayerInput()
