@@ -3,15 +3,6 @@ using UnityEngine;
 
 public sealed class PaperPrototypeBoard : MonoBehaviour
 {
-    private struct GrowthCandidate
-    {
-        public Vector2Int Cell;
-        public int TargetDistance;
-        public int SpawnDistance;
-        public int Support;
-        public int SpreadAxisValue;
-    }
-
     private sealed class CellData
     {
         public PaperFaction Owner;
@@ -156,108 +147,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
-    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, int? lastSpreadAxisValue, out Vector2Int growthCell, out int selectedSpreadAxisValue)
+    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, int? lastRowIndex, out Vector2Int growthCell, out int selectedRowIndex)
     {
         growthCell = default;
-        selectedSpreadAxisValue = 0;
-        var candidates = new List<GrowthCandidate>();
-        var bestTargetBias = int.MaxValue;
-        var growthDirection = targetCell - GetSpawnCell(faction);
-        var spreadUsesX = Mathf.Abs(growthDirection.x) < Mathf.Abs(growthDirection.y);
+        selectedRowIndex = 0;
 
-        for (var x = 0; x < Width; x++)
+        var growRight = targetCell.x >= GetSpawnCell(faction).x;
+        var startRow = lastRowIndex.HasValue ? (lastRowIndex.Value + 1) % Height : 0;
+
+        for (var rowOffset = 0; rowOffset < Height; rowOffset++)
         {
-            for (var y = 0; y < Height; y++)
+            var row = (startRow + rowOffset) % Height;
+            if (TryGetRowGrowthCell(faction, row, growRight, out growthCell))
             {
-                var ownedCell = new Vector2Int(x, y);
-                if (GetOwner(ownedCell) != faction)
-                {
-                    continue;
-                }
-
-                for (var i = 0; i < NeighborOffsets.Length; i++)
-                {
-                    var candidate = ownedCell + NeighborOffsets[i];
-                    if (!Contains(candidate) || GetOwner(candidate) != PaperFaction.Neutral)
-                    {
-                        continue;
-                    }
-
-                    var spawnDistance = Mathf.Abs(candidate.x - GetSpawnCell(faction).x) + Mathf.Abs(candidate.y - GetSpawnCell(faction).y);
-                    var targetDistance = Mathf.Abs(candidate.x - targetCell.x) + Mathf.Abs(candidate.y - targetCell.y);
-                    var support = CountAdjacentOwnedCells(candidate, faction);
-                    bestTargetBias = Mathf.Min(bestTargetBias, targetDistance);
-                    candidates.Add(new GrowthCandidate
-                    {
-                        Cell = candidate,
-                        TargetDistance = targetDistance,
-                        SpawnDistance = spawnDistance,
-                        Support = support,
-                        SpreadAxisValue = spreadUsesX ? candidate.x : candidate.y
-                    });
-                }
+                selectedRowIndex = row;
+                return true;
             }
         }
 
-        if (candidates.Count == 0)
-        {
-            return false;
-        }
-
-        var bestSupport = int.MinValue;
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            if (candidates[i].TargetDistance <= bestTargetBias + 1)
-            {
-                bestSupport = Mathf.Max(bestSupport, candidates[i].Support);
-            }
-        }
-
-        var shortlisted = new List<GrowthCandidate>();
-
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            var candidate = candidates[i];
-            if (candidate.TargetDistance > bestTargetBias + 1 || candidate.Support < bestSupport)
-            {
-                continue;
-            }
-
-            shortlisted.Add(candidate);
-        }
-
-        if (shortlisted.Count == 0)
-        {
-            return false;
-        }
-
-        shortlisted.Sort((a, b) =>
-        {
-            var axisCompare = a.SpreadAxisValue.CompareTo(b.SpreadAxisValue);
-            if (axisCompare != 0)
-            {
-                return axisCompare;
-            }
-
-            return a.SpawnDistance.CompareTo(b.SpawnDistance);
-        });
-
-        var selectedIndex = 0;
-        if (lastSpreadAxisValue.HasValue)
-        {
-            for (var i = 0; i < shortlisted.Count; i++)
-            {
-                if (shortlisted[i].SpreadAxisValue > lastSpreadAxisValue.Value)
-                {
-                    selectedIndex = i;
-                    break;
-                }
-            }
-        }
-
-        growthCell = shortlisted[selectedIndex].Cell;
-        selectedSpreadAxisValue = shortlisted[selectedIndex].SpreadAxisValue;
-        return true;
+        return false;
     }
 
     public bool HasResource(Vector2Int cell)
@@ -409,19 +317,52 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         queue.Enqueue(cell);
     }
 
-    private int CountAdjacentOwnedCells(Vector2Int cell, PaperFaction faction)
+    private bool TryGetRowGrowthCell(PaperFaction faction, int row, bool growRight, out Vector2Int growthCell)
     {
-        var count = 0;
-        for (var i = 0; i < NeighborOffsets.Length; i++)
+        growthCell = default;
+
+        if (growRight)
         {
-            var neighbor = cell + NeighborOffsets[i];
-            if (Contains(neighbor) && GetOwner(neighbor) == faction)
+            for (var x = Width - 1; x >= 0; x--)
             {
-                count++;
+                var cell = new Vector2Int(x, row);
+                if (GetOwner(cell) != faction)
+                {
+                    continue;
+                }
+
+                var candidate = new Vector2Int(x + 1, row);
+                if (Contains(candidate) && GetOwner(candidate) == PaperFaction.Neutral)
+                {
+                    growthCell = candidate;
+                    return true;
+                }
+
+                return false;
+            }
+        }
+        else
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                var cell = new Vector2Int(x, row);
+                if (GetOwner(cell) != faction)
+                {
+                    continue;
+                }
+
+                var candidate = new Vector2Int(x - 1, row);
+                if (Contains(candidate) && GetOwner(candidate) == PaperFaction.Neutral)
+                {
+                    growthCell = candidate;
+                    return true;
+                }
+
+                return false;
             }
         }
 
-        return count;
+        return false;
     }
 
     private void RefreshAll()
