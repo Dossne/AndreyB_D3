@@ -22,6 +22,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private CellData[,] _cells;
     private Sprite _sprite;
+    private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
     private float _resourceRespawnTimer;
 
     public int Width { get; private set; }
@@ -309,45 +310,54 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void SpawnInitialResources()
     {
-        TryFillResourcesToTarget(InitialResourceCount);
+        BuildRandomResourceGenerators();
+        RespawnResourcesOnGenerators();
     }
 
     private void RespawnResourcesRandomly()
     {
-        TryFillResourcesToTarget(InitialResourceCount);
+        RespawnResourcesOnGenerators();
     }
 
-    private void TryFillResourcesToTarget(int targetCount)
+    private void BuildRandomResourceGenerators()
     {
-        var openCells = new List<Vector2Int>();
-        var activeResources = 0;
+        _resourceGeneratorCells.Clear();
+        var availableCells = new List<Vector2Int>();
 
         for (var x = 0; x < Width; x++)
         {
             for (var y = 0; y < Height; y++)
             {
                 var cell = _cells[x, y];
-                if (cell.HasResource)
-                {
-                    activeResources++;
-                    continue;
-                }
-
                 if (cell.Owner == PaperFaction.Neutral)
                 {
-                    openCells.Add(new Vector2Int(x, y));
+                    availableCells.Add(new Vector2Int(x, y));
                 }
             }
         }
 
-        var missingCount = Mathf.Min(targetCount - activeResources, openCells.Count);
-        for (var i = 0; i < missingCount; i++)
+        var generatorCount = Mathf.Min(InitialResourceCount, availableCells.Count);
+        for (var i = 0; i < generatorCount; i++)
         {
-            var randomIndex = Random.Range(i, openCells.Count);
-            var spawnCell = openCells[randomIndex];
-            openCells[randomIndex] = openCells[i];
-            openCells[i] = spawnCell;
-            SetResource(spawnCell, true);
+            var randomIndex = Random.Range(i, availableCells.Count);
+            var generatorCell = availableCells[randomIndex];
+            availableCells[randomIndex] = availableCells[i];
+            availableCells[i] = generatorCell;
+            _resourceGeneratorCells.Add(generatorCell);
+        }
+    }
+
+    private void RespawnResourcesOnGenerators()
+    {
+        for (var i = 0; i < _resourceGeneratorCells.Count; i++)
+        {
+            var cell = _resourceGeneratorCells[i];
+            if (_cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
+            {
+                continue;
+            }
+
+            SetResource(cell, true);
         }
     }
 
