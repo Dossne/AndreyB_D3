@@ -3,22 +3,31 @@ using UnityEngine;
 public sealed class PaperPrototypeGameController : MonoBehaviour
 {
     private const float InputDeadZone = 0.2f;
+    private const int WinCellTarget = 280;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
     private PaperPrototypeActor _enemy;
     private TextMesh _status;
+    private Vector2Int _enemyTargetCell;
+    private bool _isGameOver;
 
     public void Initialize(PaperPrototypeBoard board)
     {
         _board = board;
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
         _enemy = CreateActor("Enemy", PaperFaction.Enemy, board.GetSpawnCell(PaperFaction.Enemy), new Color(1f, 0.8f, 0.35f, 1f));
+        _enemyTargetCell = _enemy.SpawnCell;
         CreateStatus();
     }
 
     private void Update()
     {
+        if (_isGameOver)
+        {
+            return;
+        }
+
         HandlePlayerInput();
         UpdateEnemyDirection();
 
@@ -26,6 +35,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _enemy.Tick(Time.deltaTime);
 
         UpdateStatus();
+        CheckWinState();
     }
 
     public void ResolveCellEntry(PaperPrototypeActor actor)
@@ -87,7 +97,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void UpdateEnemyDirection()
     {
-        var direction = (Vector2)(_board.GetWorldPosition(_player.CurrentCell) - _enemy.transform.position);
+        if (ShouldPickNewEnemyTarget())
+        {
+            _enemyTargetCell = ChooseEnemyTargetCell();
+        }
+
+        var direction = (Vector2)(_board.GetWorldPosition(_enemyTargetCell) - _enemy.transform.position);
         if (direction.sqrMagnitude > 0.01f)
         {
             _enemy.SetMoveDirection(direction.normalized);
@@ -119,14 +134,97 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void UpdateStatus()
     {
+        var playerCells = _board.CountOwnedCells(PaperFaction.Player);
+        var enemyCells = _board.CountOwnedCells(PaperFaction.Enemy);
+        var totalCells = _board.Width * _board.Height;
+
         _status.text =
             "Move: Stick / WASD / Arrows\n" +
-            "Player: " + _board.CountOwnedCells(PaperFaction.Player) +
-            "   Enemy: " + _board.CountOwnedCells(PaperFaction.Enemy);
+            "Player: " + playerCells + " (" + Mathf.RoundToInt((playerCells / (float)totalCells) * 100f) + "%)" +
+            "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)";
     }
 
     private void Kill(PaperPrototypeActor actor)
     {
         actor.Respawn();
+    }
+
+    private bool ShouldPickNewEnemyTarget()
+    {
+        if (_enemy.CurrentCell == _enemyTargetCell)
+        {
+            return true;
+        }
+
+        if (_enemy.IsOutsideTerritory && _enemy.TrailLength >= 8)
+        {
+            return _board.GetOwner(_enemyTargetCell) != PaperFaction.Enemy;
+        }
+
+        return !_enemy.IsOutsideTerritory && _board.GetOwner(_enemyTargetCell) == PaperFaction.Enemy;
+    }
+
+    private Vector2Int ChooseEnemyTargetCell()
+    {
+        if (_enemy.IsOutsideTerritory && _enemy.TrailLength >= 8)
+        {
+            return _enemy.SpawnCell;
+        }
+
+        if (!_enemy.IsOutsideTerritory)
+        {
+            var preferred = FindNeutralCellNearPlayer();
+            if (preferred != _enemy.SpawnCell)
+            {
+                return preferred;
+            }
+        }
+
+        return _enemy.SpawnCell;
+    }
+
+    private Vector2Int FindNeutralCellNearPlayer()
+    {
+        var bestCell = _enemy.SpawnCell;
+        var bestDistance = int.MaxValue;
+
+        for (var x = 0; x < _board.Width; x++)
+        {
+            for (var y = 0; y < _board.Height; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (_board.GetOwner(cell) != PaperFaction.Neutral)
+                {
+                    continue;
+                }
+
+                var distanceToPlayer = Mathf.Abs(cell.x - _player.CurrentCell.x) + Mathf.Abs(cell.y - _player.CurrentCell.y);
+                var distanceToEnemy = Mathf.Abs(cell.x - _enemy.CurrentCell.x) + Mathf.Abs(cell.y - _enemy.CurrentCell.y);
+                var score = distanceToPlayer + distanceToEnemy;
+                if (score < bestDistance)
+                {
+                    bestDistance = score;
+                    bestCell = cell;
+                }
+            }
+        }
+
+        return bestCell;
+    }
+
+    private void CheckWinState()
+    {
+        var playerCells = _board.CountOwnedCells(PaperFaction.Player);
+        var enemyCells = _board.CountOwnedCells(PaperFaction.Enemy);
+
+        if (playerCells < WinCellTarget && enemyCells < WinCellTarget)
+        {
+            return;
+        }
+
+        _isGameOver = true;
+        _status.text =
+            (playerCells >= WinCellTarget ? "Player Wins\n" : "Enemy Wins\n") +
+            "Final Score " + playerCells + " : " + enemyCells;
     }
 }

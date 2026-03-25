@@ -19,6 +19,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public bool IsOutsideTerritory { get; private set; }
     public bool EnteredExistingTrailCell { get; private set; }
     public IReadOnlyList<Vector2Int> TrailCells => _trailCells;
+    public int TrailLength => _trailCells.Count;
 
     public void Initialize(PaperPrototypeGameController controller, PaperPrototypeBoard board, PaperFaction faction, Vector2Int spawnCell, Color color)
     {
