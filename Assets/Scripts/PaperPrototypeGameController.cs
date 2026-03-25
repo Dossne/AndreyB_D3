@@ -314,12 +314,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         _resourceCounter.text =
-            "Resources\n" +
-            "You: " + _player.CollectedResources + " | ATK " + _player.AttackResources + "\n" +
-            "Bot A: " + GetEnemyResourceLine(0) + "\n" +
-            "Bot B: " + GetEnemyResourceLine(1) + "\n" +
-            "Bot C: " + GetEnemyResourceLine(2) + "\n" +
-            "Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
+            "You: " + _player.CollectedResources + " | ATK " + _player.AttackResources +
+            "   Bot A: " + GetEnemyResourceLine(0) +
+            "   Bot B: " + GetEnemyResourceLine(1) +
+            "   Bot C: " + GetEnemyResourceLine(2) +
+            "   Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
     }
 
     private void Kill(PaperPrototypeActor actor)
