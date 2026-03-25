@@ -15,8 +15,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private Vector2Int _enemyTargetCell;
-    private Vector2Int? _lastPlayerGrowthCell;
-    private Vector2Int? _lastEnemyGrowthCell;
+    private int? _lastPlayerGrowthAxisValue;
+    private int? _lastEnemyGrowthAxisValue;
     private bool _isGameOver;
 
     public void Initialize(PaperPrototypeBoard board)
@@ -231,17 +231,17 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         while (actor.TrySpendGrowthCost(GrowthCost))
         {
-            var lastGrowthCell = actor == _player ? _lastPlayerGrowthCell : _lastEnemyGrowthCell;
-            if (_board.TryGetGrowthCellToward(actor.Faction, targetCell, lastGrowthCell, out var growthCell))
+            var lastGrowthAxisValue = actor == _player ? _lastPlayerGrowthAxisValue : _lastEnemyGrowthAxisValue;
+            if (_board.TryGetGrowthCellToward(actor.Faction, targetCell, lastGrowthAxisValue, out var growthCell, out var selectedSpreadAxisValue))
             {
                 _board.SetOwner(growthCell, actor.Faction);
                 if (actor == _player)
                 {
-                    _lastPlayerGrowthCell = growthCell;
+                    _lastPlayerGrowthAxisValue = selectedSpreadAxisValue;
                 }
                 else
                 {
-                    _lastEnemyGrowthCell = growthCell;
+                    _lastEnemyGrowthAxisValue = selectedSpreadAxisValue;
                 }
 
                 continue;

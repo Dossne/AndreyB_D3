@@ -9,6 +9,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public int TargetDistance;
         public int SpawnDistance;
         public int Support;
+        public int SpreadAxisValue;
     }
 
     private sealed class CellData
@@ -155,11 +156,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
-    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, Vector2Int? lastGrowthCell, out Vector2Int growthCell)
+    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, int? lastSpreadAxisValue, out Vector2Int growthCell, out int selectedSpreadAxisValue)
     {
         growthCell = default;
+        selectedSpreadAxisValue = 0;
         var candidates = new List<GrowthCandidate>();
         var bestTargetBias = int.MaxValue;
+        var growthDirection = targetCell - GetSpawnCell(faction);
+        var spreadUsesX = Mathf.Abs(growthDirection.x) < Mathf.Abs(growthDirection.y);
 
         for (var x = 0; x < Width; x++)
         {
@@ -188,7 +192,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                         Cell = candidate,
                         TargetDistance = targetDistance,
                         SpawnDistance = spawnDistance,
-                        Support = support
+                        Support = support,
+                        SpreadAxisValue = spreadUsesX ? candidate.x : candidate.y
                     });
                 }
             }
@@ -208,9 +213,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             }
         }
 
-        var hasLastGrowthCell = lastGrowthCell.HasValue;
-        var bestSpreadDistance = int.MinValue;
-        var bestSpawnDistance = int.MaxValue;
+        var shortlisted = new List<GrowthCandidate>();
 
         for (var i = 0; i < candidates.Count; i++)
         {
@@ -220,20 +223,40 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 continue;
             }
 
-            var spreadDistance = hasLastGrowthCell
-                ? Mathf.Abs(candidate.Cell.x - lastGrowthCell.Value.x) + Mathf.Abs(candidate.Cell.y - lastGrowthCell.Value.y)
-                : 0;
+            shortlisted.Add(candidate);
+        }
 
-            if (!hasLastGrowthCell
-                ? candidate.SpawnDistance < bestSpawnDistance
-                : spreadDistance > bestSpreadDistance || (spreadDistance == bestSpreadDistance && candidate.SpawnDistance < bestSpawnDistance))
+        if (shortlisted.Count == 0)
+        {
+            return false;
+        }
+
+        shortlisted.Sort((a, b) =>
+        {
+            var axisCompare = a.SpreadAxisValue.CompareTo(b.SpreadAxisValue);
+            if (axisCompare != 0)
             {
-                growthCell = candidate.Cell;
-                bestSpreadDistance = spreadDistance;
-                bestSpawnDistance = candidate.SpawnDistance;
+                return axisCompare;
+            }
+
+            return a.SpawnDistance.CompareTo(b.SpawnDistance);
+        });
+
+        var selectedIndex = 0;
+        if (lastSpreadAxisValue.HasValue)
+        {
+            for (var i = 0; i < shortlisted.Count; i++)
+            {
+                if (shortlisted[i].SpreadAxisValue > lastSpreadAxisValue.Value)
+                {
+                    selectedIndex = i;
+                    break;
+                }
             }
         }
 
+        growthCell = shortlisted[selectedIndex].Cell;
+        selectedSpreadAxisValue = shortlisted[selectedIndex].SpreadAxisValue;
         return true;
     }
 
