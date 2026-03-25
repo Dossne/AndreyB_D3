@@ -53,9 +53,5 @@ public sealed class TerritoryPrototypeBootstrap : MonoBehaviour
         var boardObject = new GameObject("Territory Prototype Board");
         var board = boardObject.AddComponent<TerritoryPrototypeBoard>();
         board.Initialize(24, 14, 0.75f);
-
-        var gameControllerObject = new GameObject("Territory Prototype Game Controller");
-        var gameController = gameControllerObject.AddComponent<TerritoryPrototypeGameController>();
-        gameController.Initialize(board);
     }
 }
