@@ -274,7 +274,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         var textObject = new GameObject("Resource Counter");
         textObject.transform.SetParent(transform, false);
-        textObject.transform.position = new Vector3(-6.8f, 6.7f, -1f);
+        textObject.transform.position = new Vector3(-6.8f, 6.1f, -1f);
 
         _resourceCounter = textObject.AddComponent<TextMesh>();
         _resourceCounter.fontSize = 42;
