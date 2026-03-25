@@ -21,6 +21,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public bool EnteredExistingTrailCell { get; private set; }
     public IReadOnlyList<Vector2Int> TrailCells => _trailCells;
     public int TrailLength => _trailCells.Count;
+    public int CollectedResources { get; private set; }
 
     public void Initialize(PaperPrototypeGameController controller, PaperPrototypeBoard board, PaperFaction faction, Vector2Int spawnCell, Color color)
     {
@@ -172,5 +173,10 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             1f,
             0u,
             SpriteMeshType.FullRect);
+    }
+
+    public void AddResource()
+    {
+        CollectedResources++;
     }
 }

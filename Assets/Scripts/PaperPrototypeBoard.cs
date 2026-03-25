@@ -6,8 +6,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private sealed class CellData
     {
         public PaperFaction Owner;
+        public bool HasResource;
         public SpriteRenderer Renderer;
     }
+
+    private const int InitialResourceCount = 48;
 
     private CellData[,] _cells;
     private Sprite _sprite;
@@ -48,6 +51,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
         SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 7, 5, 5));
+        SpawnRandomResources(InitialResourceCount);
         RefreshAll();
     }
 
@@ -69,6 +73,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         _cells[cell.x, cell.y].Owner = faction;
+        if (faction != PaperFaction.Neutral)
+        {
+            _cells[cell.x, cell.y].HasResource = false;
+        }
+
         RefreshCell(cell);
     }
 
@@ -129,6 +138,24 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         return count;
+    }
+
+    public bool HasResource(Vector2Int cell)
+    {
+        return Contains(cell) && _cells[cell.x, cell.y].HasResource;
+    }
+
+    public bool TryCollectResource(Vector2Int cell)
+    {
+        if (!Contains(cell) || !_cells[cell.x, cell.y].HasResource)
+        {
+            return false;
+        }
+
+        _cells[cell.x, cell.y].HasResource = false;
+        RefreshCell(cell);
+        SpawnRandomResource();
+        return true;
     }
 
     public List<Vector2Int> CaptureEnclosedArea(PaperFaction faction, IReadOnlyCollection<Vector2Int> trailCells)
@@ -198,6 +225,30 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
     }
 
+    private void SpawnRandomResources(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            SpawnRandomResource();
+        }
+    }
+
+    private void SpawnRandomResource()
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            var cell = new Vector2Int(Random.Range(0, Width), Random.Range(0, Height));
+            if (_cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
+            {
+                continue;
+            }
+
+            _cells[cell.x, cell.y].HasResource = true;
+            RefreshCell(cell);
+            return;
+        }
+    }
+
     private void EnqueueOuterEdges(PaperFaction faction, bool[,] blocked, bool[,] visited, Queue<Vector2Int> queue)
     {
         for (var x = 0; x < Width; x++)
@@ -237,11 +288,16 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RefreshCell(Vector2Int cell)
     {
-        _cells[cell.x, cell.y].Renderer.color = GetColor(_cells[cell.x, cell.y].Owner);
+        _cells[cell.x, cell.y].Renderer.color = GetColor(_cells[cell.x, cell.y].Owner, _cells[cell.x, cell.y].HasResource);
     }
 
-    private static Color GetColor(PaperFaction faction)
+    private static Color GetColor(PaperFaction faction, bool hasResource)
     {
+        if (hasResource && faction == PaperFaction.Neutral)
+        {
+            return new Color(0.45f, 0.95f, 0.35f, 1f);
+        }
+
         switch (faction)
         {
             case PaperFaction.Player:

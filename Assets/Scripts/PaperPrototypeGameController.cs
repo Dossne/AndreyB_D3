@@ -56,6 +56,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             Kill(opponent);
         }
+
+        if (_board.TryCollectResource(actor.CurrentCell))
+        {
+            actor.AddResource();
+        }
     }
 
     public void OnReturnedToTerritory(PaperPrototypeActor actor)
@@ -183,7 +188,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.text =
             "Move: Stick / WASD / Arrows\n" +
             "Player: " + playerCells + " (" + Mathf.RoundToInt((playerCells / (float)totalCells) * 100f) + "%)" +
-            "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)";
+            "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)\n" +
+            "Resources  P:" + _player.CollectedResources + "  E:" + _enemy.CollectedResources;
     }
 
     private void Kill(PaperPrototypeActor actor)
