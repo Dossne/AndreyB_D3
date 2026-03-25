@@ -3,6 +3,8 @@ using UnityEngine;
 
 public sealed class TerritoryPrototypeActor : MonoBehaviour
 {
+    private const float MoveStepInterval = 0.48f;
+
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
 
@@ -71,7 +73,7 @@ public sealed class TerritoryPrototypeActor : MonoBehaviour
             return;
         }
 
-        _moveTimer = 0.16f;
+        _moveTimer = MoveStepInterval;
         StepForward();
     }
 
