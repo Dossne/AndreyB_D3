@@ -144,7 +144,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             return false;
         }
 
-        SetOwner(bestCell, PaperFaction.Neutral);
+        SetOwner(bestCell, winningFaction);
         return true;
     }
 
