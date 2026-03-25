@@ -4,7 +4,6 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
 {
     private const float GrowthTickInterval = 0.55f;
     private const float PressureTickInterval = 0.65f;
-    private const float JoystickDeadZone = 0.4f;
 
     private TerritoryPrototypeBoard _board;
     private TerritoryPrototypeActor _player;
@@ -83,8 +82,6 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
 
     private void HandlePlayerInput()
     {
-        HandleJoystickMovementInput();
-
         if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
         {
             _player.SetDirection(Vector2Int.up);
@@ -118,25 +115,6 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
         {
             _playerGrowthDirection = TerritoryGrowthDirection.Left;
         }
-    }
-
-    private void HandleJoystickMovementInput()
-    {
-        var horizontal = Input.GetAxisRaw("Horizontal");
-        var vertical = Input.GetAxisRaw("Vertical");
-
-        if (Mathf.Abs(horizontal) < JoystickDeadZone && Mathf.Abs(vertical) < JoystickDeadZone)
-        {
-            return;
-        }
-
-        if (Mathf.Abs(horizontal) > Mathf.Abs(vertical))
-        {
-            _player.SetDirection(horizontal > 0f ? Vector2Int.right : Vector2Int.left);
-            return;
-        }
-
-        _player.SetDirection(vertical > 0f ? Vector2Int.up : Vector2Int.down);
     }
 
     private TerritoryPrototypeActor CreateActor(string actorName, TerritoryFaction faction, Vector2Int spawnCell, Color color, Vector2Int initialDirection)
