@@ -5,6 +5,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 {
     private const float MoveSpeed = 2f;
     private const float TurnSpeed = 540f;
+    private const float ResourcePickupRadiusMultiplier = 0.42f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly Dictionary<Vector2Int, SpriteRenderer> _trailViews = new Dictionary<Vector2Int, SpriteRenderer>();
@@ -57,6 +58,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         UpdateVisualRotation();
         var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
         transform.position = _board.ClampWorld(nextWorldPosition);
+        _controller.ResolveResourceContact(this);
         var nextCell = _board.GetCellFromWorld(transform.position);
         if (nextCell == CurrentCell)
         {
@@ -81,6 +83,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public bool HasTrailAt(Vector2Int cell)
     {
         return _trailViews.ContainsKey(cell);
+    }
+
+    public bool TryCollectNearbyResource()
+    {
+        return _board.TryCollectResourceAtWorldPosition(transform.position, _board.CellSize * ResourcePickupRadiusMultiplier);
     }
 
     public void ResolveClosedLoop()

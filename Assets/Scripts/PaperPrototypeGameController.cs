@@ -57,7 +57,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             Kill(opponent);
         }
 
-        if (_board.TryCollectResource(actor.CurrentCell))
+    }
+
+    public void ResolveResourceContact(PaperPrototypeActor actor)
+    {
+        if (actor.TryCollectNearbyResource())
         {
             actor.AddResource();
         }
