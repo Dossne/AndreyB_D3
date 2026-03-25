@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class PaperPrototypeBoard : MonoBehaviour
+{
+    private sealed class CellData
+    {
+        public PaperFaction Owner;
+        public SpriteRenderer Renderer;
+    }
+
+    private CellData[,] _cells;
+    private Sprite _sprite;
+
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    public float CellSize { get; private set; }
+
+    public void Initialize(int width, int height, float cellSize)
+    {
+        Width = width;
+        Height = height;
+        CellSize = cellSize;
+        _cells = new CellData[Width, Height];
+        _sprite = CreateSprite();
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var cellObject = new GameObject("Cell_" + x + "_" + y);
+                cellObject.transform.SetParent(transform, false);
+                cellObject.transform.position = GetWorldPosition(new Vector2Int(x, y));
+
+                var renderer = cellObject.AddComponent<SpriteRenderer>();
+                renderer.sprite = _sprite;
+                renderer.drawMode = SpriteDrawMode.Sliced;
+                renderer.size = Vector2.one * (CellSize * 0.95f);
+                renderer.sortingOrder = 0;
+
+                _cells[x, y] = new CellData
+                {
+                    Owner = PaperFaction.Neutral,
+                    Renderer = renderer
+                };
+            }
+        }
+
+        SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
+        SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 7, 5, 5));
+        RefreshAll();
+    }
+
+    public bool Contains(Vector2Int cell)
+    {
+        return cell.x >= 0 && cell.x < Width && cell.y >= 0 && cell.y < Height;
+    }
+
+    public PaperFaction GetOwner(Vector2Int cell)
+    {
+        return Contains(cell) ? _cells[cell.x, cell.y].Owner : PaperFaction.Neutral;
+    }
+
+    public void SetOwner(Vector2Int cell, PaperFaction faction)
+    {
+        if (!Contains(cell))
+        {
+            return;
+        }
+
+        _cells[cell.x, cell.y].Owner = faction;
+        RefreshCell(cell);
+    }
+
+    public void SetOwners(IEnumerable<Vector2Int> cells, PaperFaction faction)
+    {
+        foreach (var cell in cells)
+        {
+            SetOwner(cell, faction);
+        }
+    }
+
+    public Vector3 GetWorldPosition(Vector2Int cell)
+    {
+        var offsetX = -((Width - 1) * CellSize * 0.5f);
+        var offsetY = -((Height - 1) * CellSize * 0.5f);
+        return new Vector3(offsetX + cell.x * CellSize, offsetY + cell.y * CellSize, 0f);
+    }
+
+    public Vector2Int GetCellFromWorld(Vector3 worldPosition)
+    {
+        var offsetX = -((Width - 1) * CellSize * 0.5f);
+        var offsetY = -((Height - 1) * CellSize * 0.5f);
+        var x = Mathf.RoundToInt((worldPosition.x - offsetX) / CellSize);
+        var y = Mathf.RoundToInt((worldPosition.y - offsetY) / CellSize);
+        return new Vector2Int(Mathf.Clamp(x, 0, Width - 1), Mathf.Clamp(y, 0, Height - 1));
+    }
+
+    public Vector3 ClampWorld(Vector3 worldPosition)
+    {
+        var min = GetWorldPosition(Vector2Int.zero);
+        var max = GetWorldPosition(new Vector2Int(Width - 1, Height - 1));
+        var half = CellSize * 0.5f;
+        worldPosition.x = Mathf.Clamp(worldPosition.x, min.x - half, max.x + half);
+        worldPosition.y = Mathf.Clamp(worldPosition.y, min.y - half, max.y + half);
+        worldPosition.z = -0.1f;
+        return worldPosition;
+    }
+
+    public Vector2Int GetSpawnCell(PaperFaction faction)
+    {
+        return faction == PaperFaction.Player
+            ? new Vector2Int(4, 9)
+            : new Vector2Int(Width - 5, 9);
+    }
+
+    public int CountOwnedCells(PaperFaction faction)
+    {
+        var count = 0;
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (_cells[x, y].Owner == faction)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    private void SeedTerritory(PaperFaction faction, RectInt rect)
+    {
+        for (var x = rect.xMin; x < rect.xMax; x++)
+        {
+            for (var y = rect.yMin; y < rect.yMax; y++)
+            {
+                SetOwner(new Vector2Int(x, y), faction);
+            }
+        }
+    }
+
+    private void RefreshAll()
+    {
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                RefreshCell(new Vector2Int(x, y));
+            }
+        }
+    }
+
+    private void RefreshCell(Vector2Int cell)
+    {
+        _cells[cell.x, cell.y].Renderer.color = GetColor(_cells[cell.x, cell.y].Owner);
+    }
+
+    private static Color GetColor(PaperFaction faction)
+    {
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return new Color(0.25f, 0.8f, 0.95f, 1f);
+            case PaperFaction.Enemy:
+                return new Color(0.98f, 0.45f, 0.2f, 1f);
+            default:
+                return new Color(0.12f, 0.14f, 0.17f, 1f);
+        }
+    }
+
+    private static Sprite CreateSprite()
+    {
+        var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.SetPixel(0, 0, Color.white);
+        texture.Apply();
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, 1f, 1f),
+            new Vector2(0.5f, 0.5f),
+            1f,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+}
