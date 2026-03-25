@@ -89,8 +89,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             _enemies[i].Tick(Time.deltaTime);
         }
 
-        UpdateFrontierBattles(Time.deltaTime);
-        RefreshFrontiers();
+        var frontierSegments = _board.GetFrontierSegments();
+        UpdateFrontierBattles(Time.deltaTime, frontierSegments);
+        RefreshFrontiers(frontierSegments);
         UpdateStatus();
         UpdateResourceCounter();
         CheckWinState();
@@ -473,14 +474,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             "Final Score " + playerCells + " : " + enemyCells;
     }
 
-    private void RefreshFrontiers()
+    private void RefreshFrontiers(List<PaperPrototypeBoard.FrontierSegment> segments)
     {
         if (_frontierRoot == null)
         {
             return;
         }
 
-        var segments = _board.GetFrontierSegments();
         EnsureFrontierRendererCount(segments.Count);
 
         for (var i = 0; i < _frontierRenderers.Count; i++)
@@ -501,9 +501,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
-    private void UpdateFrontierBattles(float deltaTime)
+    private void UpdateFrontierBattles(float deltaTime, List<PaperPrototypeBoard.FrontierSegment> segments)
     {
-        var activePairs = BuildActiveFrontierPairs();
+        var activePairs = BuildActiveFrontierPairs(segments);
         SyncFrontierBattleStates(activePairs);
 
         foreach (var activePair in activePairs)
@@ -569,12 +569,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         return Mathf.Ceil(FrontierAttackDrainPerSecond + (territoryAdvantage * 0.1f));
     }
 
-    private List<FrontierPairInfo> BuildActiveFrontierPairs()
+    private List<FrontierPairInfo> BuildActiveFrontierPairs(List<PaperPrototypeBoard.FrontierSegment> segments)
     {
         var pairCenters = new Dictionary<string, Vector3>();
         var pairCounts = new Dictionary<string, int>();
         var pairFactions = new Dictionary<string, FrontierPairInfo>();
-        var segments = _board.GetFrontierSegments();
 
         for (var i = 0; i < segments.Count; i++)
         {
