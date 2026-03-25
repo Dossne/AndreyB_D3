@@ -54,28 +54,6 @@ public sealed class TerritoryPrototypeBoard : MonoBehaviour
         return new Vector3(originX + (coordinates.x * CellSize), originY + (coordinates.y * CellSize), 0f);
     }
 
-    public Vector2Int GetCellFromWorldPosition(Vector3 worldPosition)
-    {
-        var originX = -((Width - 1) * CellSize * 0.5f);
-        var originY = -((Height - 1) * CellSize * 0.5f);
-        var x = Mathf.RoundToInt((worldPosition.x - originX) / CellSize);
-        var y = Mathf.RoundToInt((worldPosition.y - originY) / CellSize);
-        return new Vector2Int(Mathf.Clamp(x, 0, Width - 1), Mathf.Clamp(y, 0, Height - 1));
-    }
-
-    public Vector3 ClampWorldPosition(Vector3 worldPosition)
-    {
-        var halfWidth = CellSize * 0.5f;
-        var halfHeight = CellSize * 0.5f;
-        var min = GetWorldPosition(Vector2Int.zero);
-        var max = GetWorldPosition(new Vector2Int(Width - 1, Height - 1));
-
-        worldPosition.x = Mathf.Clamp(worldPosition.x, min.x - halfWidth, max.x + halfWidth);
-        worldPosition.y = Mathf.Clamp(worldPosition.y, min.y - halfHeight, max.y + halfHeight);
-        worldPosition.z = -0.1f;
-        return worldPosition;
-    }
-
     public void SetOwner(Vector2Int coordinates, TerritoryFaction owner)
     {
         if (!Contains(coordinates))

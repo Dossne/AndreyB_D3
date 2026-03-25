@@ -83,32 +83,23 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
 
     private void HandlePlayerInput()
     {
-        if (HandleAnalogMovementInput())
-        {
-            return;
-        }
+        HandleJoystickMovementInput();
 
-        var keyboardDirection = Vector2.zero;
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
+        if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
         {
-            keyboardDirection.y += 1f;
+            _player.SetDirection(Vector2Int.up);
         }
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+        else if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))
         {
-            keyboardDirection.y -= 1f;
+            _player.SetDirection(Vector2Int.down);
         }
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow))
+        else if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            keyboardDirection.x -= 1f;
+            _player.SetDirection(Vector2Int.left);
         }
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow))
+        else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))
         {
-            keyboardDirection.x += 1f;
-        }
-
-        if (keyboardDirection.sqrMagnitude > 0.001f)
-        {
-            _player.SetDirection(keyboardDirection.normalized);
+            _player.SetDirection(Vector2Int.right);
         }
 
         if (Input.GetKeyDown(KeyCode.I))
@@ -129,19 +120,23 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
         }
     }
 
-    private bool HandleAnalogMovementInput()
+    private void HandleJoystickMovementInput()
     {
         var horizontal = Input.GetAxisRaw("Horizontal");
         var vertical = Input.GetAxisRaw("Vertical");
-        var direction = new Vector2(horizontal, vertical);
 
-        if (direction.magnitude < JoystickDeadZone)
+        if (Mathf.Abs(horizontal) < JoystickDeadZone && Mathf.Abs(vertical) < JoystickDeadZone)
         {
-            return false;
+            return;
         }
 
-        _player.SetDirection(direction.normalized);
-        return true;
+        if (Mathf.Abs(horizontal) > Mathf.Abs(vertical))
+        {
+            _player.SetDirection(horizontal > 0f ? Vector2Int.right : Vector2Int.left);
+            return;
+        }
+
+        _player.SetDirection(vertical > 0f ? Vector2Int.up : Vector2Int.down);
     }
 
     private TerritoryPrototypeActor CreateActor(string actorName, TerritoryFaction faction, Vector2Int spawnCell, Color color, Vector2Int initialDirection)
@@ -157,11 +152,36 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
     private void UpdateEnemyDirection()
     {
         var targetCell = ChooseEnemyTargetCell();
-        var targetPosition = _board.GetWorldPosition(targetCell);
-        var direction = (Vector2)(targetPosition - _enemy.transform.position);
-        if (direction.sqrMagnitude > 0.01f)
+        var bestDirection = Vector2Int.zero;
+        var bestDistance = int.MaxValue;
+        var candidateDirections = new[]
         {
-            _enemy.SetDirection(direction.normalized);
+            Vector2Int.left,
+            Vector2Int.up,
+            Vector2Int.down,
+            Vector2Int.right
+        };
+
+        for (var i = 0; i < candidateDirections.Length; i++)
+        {
+            var direction = candidateDirections[i];
+            var nextCell = _enemy.CurrentCell + direction;
+            if (!_board.Contains(nextCell) || _player.HasTrailCell(nextCell))
+            {
+                continue;
+            }
+
+            var distance = Mathf.Abs(targetCell.x - nextCell.x) + Mathf.Abs(targetCell.y - nextCell.y);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestDirection = direction;
+            }
+        }
+
+        if (bestDirection != Vector2Int.zero)
+        {
+            _enemy.SetDirection(bestDirection);
         }
 
         _enemyGrowthDirection = targetCell.x <= _enemy.CurrentCell.x
@@ -338,7 +358,7 @@ public sealed class TerritoryPrototypeGameController : MonoBehaviour
         }
 
         _statusText.text =
-            "Move: Stick / WASD / Arrows   Grow: IJKL\n" +
+            "Move: WASD / Arrows   Grow: IJKL\n" +
             "Player G:" + _player.GrowthResources +
             " C:" + _player.ChargeResources +
             " Dir:" + _playerGrowthDirection +
