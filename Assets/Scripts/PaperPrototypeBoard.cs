@@ -62,6 +62,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
         SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
         SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
+        SeedTerritory(PaperFaction.EnemyThree, new RectInt((Width / 2) - 2, Height - 7, 5, 5));
         SpawnInitialResources();
         RefreshAll();
     }
@@ -149,6 +150,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 return new Vector2Int(Width - 5, 13);
             case PaperFaction.EnemyTwo:
                 return new Vector2Int(Width - 5, 5);
+            case PaperFaction.EnemyThree:
+                return new Vector2Int(Width / 2, Height - 5);
             default:
                 return new Vector2Int(Width / 2, Height / 2);
         }
@@ -506,6 +509,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 return new Color(0.98f, 0.45f, 0.2f, 1f);
             case PaperFaction.EnemyTwo:
                 return new Color(0.95f, 0.28f, 0.62f, 1f);
+            case PaperFaction.EnemyThree:
+                return new Color(0.98f, 0.9f, 0.3f, 1f);
             default:
                 return new Color(0.12f, 0.14f, 0.17f, 1f);
         }

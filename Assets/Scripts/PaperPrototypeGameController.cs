@@ -26,6 +26,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
         CreateEnemy("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
         CreateEnemy("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
+        CreateEnemy("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
         CreateRuntimeUi();
         CreateStatus();
         CreateResourceCounter();
@@ -253,6 +254,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             "You: " + _player.CollectedResources + "\n" +
             "Bot A: " + (_enemies.Count > 0 ? _enemies[0].CollectedResources : 0) + "\n" +
             "Bot B: " + (_enemies.Count > 1 ? _enemies[1].CollectedResources : 0) + "\n" +
+            "Bot C: " + (_enemies.Count > 2 ? _enemies[2].CollectedResources : 0) + "\n" +
             "Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
     }
 
