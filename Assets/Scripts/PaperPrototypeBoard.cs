@@ -10,7 +10,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public SpriteRenderer Renderer;
     }
 
-    private const int InitialResourceCount = 48;
+    private const int InitialResourceCount = 96;
     private const float ResourceRespawnInterval = 5f;
     private static readonly Vector2Int[] NeighborOffsets =
     {
@@ -22,7 +22,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private CellData[,] _cells;
     private Sprite _sprite;
-    private readonly List<Vector2Int> _resourceSpawnPoints = new List<Vector2Int>();
     private float _resourceRespawnTimer;
 
     public int Width { get; private set; }
@@ -62,7 +61,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
         SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
         SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
-        BuildStaticResourceSpawnPoints();
         SpawnInitialResources();
         RefreshAll();
     }
@@ -76,7 +74,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         _resourceRespawnTimer = 0f;
-        RespawnResourcesOnStaticPoints();
+        RespawnResourcesRandomly();
     }
 
     public bool Contains(Vector2Int cell)
@@ -309,64 +307,58 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
     }
 
-    private void BuildStaticResourceSpawnPoints()
-    {
-        _resourceSpawnPoints.Clear();
-
-        var points = new[]
-        {
-            new Vector2Int(8, 3),
-            new Vector2Int(12, 3),
-            new Vector2Int(16, 3),
-            new Vector2Int(20, 3),
-            new Vector2Int(8, 7),
-            new Vector2Int(12, 7),
-            new Vector2Int(16, 7),
-            new Vector2Int(20, 7),
-            new Vector2Int(8, 11),
-            new Vector2Int(12, 11),
-            new Vector2Int(16, 11),
-            new Vector2Int(20, 11),
-            new Vector2Int(8, 15),
-            new Vector2Int(12, 15),
-            new Vector2Int(16, 15),
-            new Vector2Int(20, 15)
-        };
-
-        for (var i = 0; i < points.Length; i++)
-        {
-            if (Contains(points[i]))
-            {
-                _resourceSpawnPoints.Add(points[i]);
-            }
-        }
-    }
-
     private void SpawnInitialResources()
     {
-        var spawnCount = Mathf.Min(InitialResourceCount, _resourceSpawnPoints.Count);
-        for (var i = 0; i < spawnCount; i++)
+        TryFillResourcesToTarget(InitialResourceCount);
+    }
+
+    private void RespawnResourcesRandomly()
+    {
+        TryFillResourcesToTarget(InitialResourceCount);
+    }
+
+    private void TryFillResourcesToTarget(int targetCount)
+    {
+        var openCells = new List<Vector2Int>();
+        var activeResources = 0;
+
+        for (var x = 0; x < Width; x++)
         {
-            TrySpawnResourceAt(_resourceSpawnPoints[i]);
+            for (var y = 0; y < Height; y++)
+            {
+                var cell = _cells[x, y];
+                if (cell.HasResource)
+                {
+                    activeResources++;
+                    continue;
+                }
+
+                if (cell.Owner == PaperFaction.Neutral)
+                {
+                    openCells.Add(new Vector2Int(x, y));
+                }
+            }
+        }
+
+        var missingCount = Mathf.Min(targetCount - activeResources, openCells.Count);
+        for (var i = 0; i < missingCount; i++)
+        {
+            var randomIndex = Random.Range(i, openCells.Count);
+            var spawnCell = openCells[randomIndex];
+            openCells[randomIndex] = openCells[i];
+            openCells[i] = spawnCell;
+            SetResource(spawnCell, true);
         }
     }
 
-    private void RespawnResourcesOnStaticPoints()
+    private void SetResource(Vector2Int cell, bool hasResource)
     {
-        for (var i = 0; i < _resourceSpawnPoints.Count; i++)
-        {
-            TrySpawnResourceAt(_resourceSpawnPoints[i]);
-        }
-    }
-
-    private void TrySpawnResourceAt(Vector2Int cell)
-    {
-        if (!Contains(cell) || _cells[cell.x, cell.y].Owner != PaperFaction.Neutral || _cells[cell.x, cell.y].HasResource)
+        if (!Contains(cell))
         {
             return;
         }
 
-        _cells[cell.x, cell.y].HasResource = true;
+        _cells[cell.x, cell.y].HasResource = hasResource;
         RefreshCell(cell);
     }
 
