@@ -176,19 +176,39 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         growthCell = default;
         selectedRowIndex = 0;
+        var spawnCell = GetSpawnCell(faction);
         var startRow = lastRowIndex.HasValue ? (lastRowIndex.Value + 1) % Height : 0;
+        var foundCandidate = false;
+        var bestLayerDistance = int.MaxValue;
+        var bestRowOffset = int.MaxValue;
+        var bestResourceDistance = int.MaxValue;
 
         for (var rowOffset = 0; rowOffset < Height; rowOffset++)
         {
             var row = (startRow + rowOffset) % Height;
-            if (TryGetPriorityRowGrowthCell(faction, row, out growthCell))
+            if (!TryGetPriorityRowGrowthCell(faction, row, out var rowCandidate))
             {
+                continue;
+            }
+
+            var layerDistance = Mathf.Abs(rowCandidate.x - spawnCell.x) + Mathf.Abs(rowCandidate.y - spawnCell.y);
+            var resourceDistance = GetNearestResourceDistance(rowCandidate);
+
+            if (!foundCandidate
+                || layerDistance < bestLayerDistance
+                || (layerDistance == bestLayerDistance && rowOffset < bestRowOffset)
+                || (layerDistance == bestLayerDistance && rowOffset == bestRowOffset && resourceDistance < bestResourceDistance))
+            {
+                foundCandidate = true;
+                growthCell = rowCandidate;
                 selectedRowIndex = row;
-                return true;
+                bestLayerDistance = layerDistance;
+                bestRowOffset = rowOffset;
+                bestResourceDistance = resourceDistance;
             }
         }
 
-        return false;
+        return foundCandidate;
     }
 
     public bool HasResource(Vector2Int cell)
