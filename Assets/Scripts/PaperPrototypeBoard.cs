@@ -3,6 +3,14 @@ using UnityEngine;
 
 public sealed class PaperPrototypeBoard : MonoBehaviour
 {
+    public struct FrontierSegment
+    {
+        public Vector3 Start;
+        public Vector3 End;
+        public PaperFaction FirstFaction;
+        public PaperFaction SecondFaction;
+    }
+
     private sealed class CellData
     {
         public PaperFaction Owner;
@@ -275,6 +283,29 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return collectedCount;
     }
 
+    public List<FrontierSegment> GetFrontierSegments()
+    {
+        var segments = new List<FrontierSegment>();
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                var owner = GetOwner(cell);
+                if (owner == PaperFaction.Neutral)
+                {
+                    continue;
+                }
+
+                TryAddFrontierSegment(segments, cell, cell + Vector2Int.right, owner, true);
+                TryAddFrontierSegment(segments, cell, cell + Vector2Int.up, owner, false);
+            }
+        }
+
+        return segments;
+    }
+
     public List<Vector2Int> CaptureEnclosedArea(PaperFaction faction, IReadOnlyCollection<Vector2Int> trailCells)
     {
         var blocked = new bool[Width, Height];
@@ -430,6 +461,33 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         visited[cell.x, cell.y] = true;
         queue.Enqueue(cell);
+    }
+
+    private void TryAddFrontierSegment(List<FrontierSegment> segments, Vector2Int cell, Vector2Int neighbor, PaperFaction owner, bool vertical)
+    {
+        if (!Contains(neighbor))
+        {
+            return;
+        }
+
+        var neighborOwner = GetOwner(neighbor);
+        if (neighborOwner == PaperFaction.Neutral || neighborOwner == owner)
+        {
+            return;
+        }
+
+        var cellCenter = GetWorldPosition(cell);
+        var boundaryCenter = (cellCenter + GetWorldPosition(neighbor)) * 0.5f;
+        var halfLength = CellSize * 0.46f;
+        var offset = vertical ? Vector3.up * halfLength : Vector3.right * halfLength;
+
+        segments.Add(new FrontierSegment
+        {
+            Start = boundaryCenter - offset,
+            End = boundaryCenter + offset,
+            FirstFaction = owner,
+            SecondFaction = neighborOwner
+        });
     }
 
     private bool TryGetPriorityRowGrowthCell(PaperFaction faction, int row, out Vector2Int growthCell)

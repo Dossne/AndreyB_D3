@@ -29,6 +29,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
+    private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
+    private Transform _frontierRoot;
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
     private bool _isGameOver;
@@ -40,6 +42,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         CreateEnemy("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
         CreateEnemy("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
         CreateEnemy("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
+        CreateFrontierRoot();
         CreateRuntimeUi();
         CreateStatus();
         CreateResourceCounter();
@@ -61,6 +64,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             _enemies[i].Tick(Time.deltaTime);
         }
 
+        RefreshFrontiers();
         UpdateStatus();
         UpdateResourceCounter();
         CheckWinState();
@@ -199,6 +203,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         EnsureEventSystem();
         _virtualJoystick = PaperPrototypeVirtualJoystick.Create(canvasObject.transform);
+    }
+
+    private void CreateFrontierRoot()
+    {
+        var frontierObject = new GameObject("Frontiers");
+        frontierObject.transform.SetParent(transform, false);
+        _frontierRoot = frontierObject.transform;
     }
 
     private static void EnsureEventSystem()
@@ -403,5 +414,64 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.text =
             (playerCells >= WinCellTarget ? "Player Wins\n" : "Enemy Wins\n") +
             "Final Score " + playerCells + " : " + enemyCells;
+    }
+
+    private void RefreshFrontiers()
+    {
+        if (_frontierRoot == null)
+        {
+            return;
+        }
+
+        var segments = _board.GetFrontierSegments();
+        EnsureFrontierRendererCount(segments.Count);
+
+        for (var i = 0; i < _frontierRenderers.Count; i++)
+        {
+            var renderer = _frontierRenderers[i];
+            if (i >= segments.Count)
+            {
+                renderer.enabled = false;
+                continue;
+            }
+
+            var segment = segments[i];
+            renderer.enabled = true;
+            renderer.startColor = GetFrontierColor(segment.FirstFaction, segment.SecondFaction);
+            renderer.endColor = renderer.startColor;
+            renderer.SetPosition(0, segment.Start + new Vector3(0f, 0f, -0.2f));
+            renderer.SetPosition(1, segment.End + new Vector3(0f, 0f, -0.2f));
+        }
+    }
+
+    private void EnsureFrontierRendererCount(int requiredCount)
+    {
+        while (_frontierRenderers.Count < requiredCount)
+        {
+            var frontierSegmentObject = new GameObject("Frontier_" + _frontierRenderers.Count);
+            frontierSegmentObject.transform.SetParent(_frontierRoot, false);
+
+            var renderer = frontierSegmentObject.AddComponent<LineRenderer>();
+            renderer.material = new Material(Shader.Find("Sprites/Default"));
+            renderer.textureMode = LineTextureMode.Stretch;
+            renderer.alignment = LineAlignment.TransformZ;
+            renderer.startWidth = _board.CellSize * 0.12f;
+            renderer.endWidth = _board.CellSize * 0.12f;
+            renderer.numCapVertices = 4;
+            renderer.sortingOrder = 18;
+            renderer.positionCount = 2;
+            renderer.enabled = false;
+            _frontierRenderers.Add(renderer);
+        }
+    }
+
+    private static Color GetFrontierColor(PaperFaction firstFaction, PaperFaction secondFaction)
+    {
+        if (firstFaction == PaperFaction.Player || secondFaction == PaperFaction.Player)
+        {
+            return new Color(1f, 0.95f, 0.35f, 1f);
+        }
+
+        return new Color(1f, 0.55f, 0.25f, 1f);
     }
 }
