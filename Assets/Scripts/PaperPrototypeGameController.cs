@@ -5,7 +5,7 @@ using UnityEngine.UI;
 public sealed class PaperPrototypeGameController : MonoBehaviour
 {
     private const float InputDeadZone = 0.2f;
-    private const int GrowthCost = 5;
+    private const int GrowthCost = 1;
     private const int WinCellTarget = 280;
 
     private PaperPrototypeBoard _board;
