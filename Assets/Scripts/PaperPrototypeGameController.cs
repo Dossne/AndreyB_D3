@@ -5,6 +5,7 @@ using UnityEngine.UI;
 public sealed class PaperPrototypeGameController : MonoBehaviour
 {
     private const float InputDeadZone = 0.2f;
+    private const int GrowthCost = 5;
     private const int WinCellTarget = 280;
 
     private PaperPrototypeBoard _board;
@@ -65,6 +66,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     public void OnReturnedToTerritory(PaperPrototypeActor actor)
     {
         actor.ResolveClosedLoop();
+        TryGrowTerritory(actor, actor == _player ? _enemy.CurrentCell : _player.CurrentCell);
     }
 
     private void HandlePlayerInput()
@@ -214,12 +216,28 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _resourceCounter.text =
             "Resources\n" +
             "You: " + _player.CollectedResources + "\n" +
-            "Bot: " + _enemy.CollectedResources;
+            "Bot: " + _enemy.CollectedResources + "\n" +
+            "Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
     }
 
     private void Kill(PaperPrototypeActor actor)
     {
         actor.Respawn();
+    }
+
+    private void TryGrowTerritory(PaperPrototypeActor actor, Vector2Int targetCell)
+    {
+        while (actor.TrySpendGrowthCost(GrowthCost))
+        {
+            if (_board.TryGetGrowthCellToward(actor.Faction, targetCell, out var growthCell))
+            {
+                _board.SetOwner(growthCell, actor.Faction);
+                continue;
+            }
+
+            actor.RefundGrowthCost(GrowthCost);
+            return;
+        }
     }
 
     private bool ShouldPickNewEnemyTarget()

@@ -11,6 +11,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     }
 
     private const int InitialResourceCount = 48;
+    private static readonly Vector2Int[] NeighborOffsets =
+    {
+        Vector2Int.up,
+        Vector2Int.right,
+        Vector2Int.down,
+        Vector2Int.left
+    };
 
     private CellData[,] _cells;
     private Sprite _sprite;
@@ -138,6 +145,48 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         return count;
+    }
+
+    public bool TryGetGrowthCellToward(PaperFaction faction, Vector2Int targetCell, out Vector2Int growthCell)
+    {
+        growthCell = default;
+        var found = false;
+        var bestDistance = int.MaxValue;
+        var bestTargetBias = int.MaxValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var ownedCell = new Vector2Int(x, y);
+                if (GetOwner(ownedCell) != faction)
+                {
+                    continue;
+                }
+
+                for (var i = 0; i < NeighborOffsets.Length; i++)
+                {
+                    var candidate = ownedCell + NeighborOffsets[i];
+                    if (!Contains(candidate) || GetOwner(candidate) != PaperFaction.Neutral)
+                    {
+                        continue;
+                    }
+
+                    var spawnDistance = Mathf.Abs(candidate.x - GetSpawnCell(faction).x) + Mathf.Abs(candidate.y - GetSpawnCell(faction).y);
+                    var targetDistance = Mathf.Abs(candidate.x - targetCell.x) + Mathf.Abs(candidate.y - targetCell.y);
+
+                    if (!found || targetDistance < bestTargetBias || (targetDistance == bestTargetBias && spawnDistance < bestDistance))
+                    {
+                        found = true;
+                        growthCell = candidate;
+                        bestTargetBias = targetDistance;
+                        bestDistance = spawnDistance;
+                    }
+                }
+            }
+        }
+
+        return found;
     }
 
     public bool HasResource(Vector2Int cell)

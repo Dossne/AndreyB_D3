@@ -25,6 +25,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public IReadOnlyList<Vector2Int> TrailCells => _trailCells;
     public int TrailLength => _trailCells.Count;
     public int CollectedResources { get; private set; }
+    public int StoredGrowthResources { get; private set; }
 
     public void Initialize(PaperPrototypeGameController controller, PaperPrototypeBoard board, PaperFaction faction, Vector2Int spawnCell, Color color)
     {
@@ -240,6 +241,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     public void AddResource()
     {
         CollectedResources++;
+        StoredGrowthResources++;
     }
 
     public void AddResources(int amount)
@@ -250,5 +252,27 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         }
 
         CollectedResources += amount;
+        StoredGrowthResources += amount;
+    }
+
+    public bool TrySpendGrowthCost(int cost)
+    {
+        if (StoredGrowthResources < cost)
+        {
+            return false;
+        }
+
+        StoredGrowthResources -= cost;
+        return true;
+    }
+
+    public void RefundGrowthCost(int cost)
+    {
+        if (cost <= 0)
+        {
+            return;
+        }
+
+        StoredGrowthResources += cost;
     }
 }
