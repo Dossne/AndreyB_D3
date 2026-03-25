@@ -48,6 +48,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
     private readonly Dictionary<string, FrontierBattleState> _frontierBattles = new Dictionary<string, FrontierBattleState>();
+    private readonly HashSet<PaperFaction> _eliminatedFactions = new HashSet<PaperFaction>();
     private Transform _frontierRoot;
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
@@ -73,12 +74,18 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
+        UpdateEliminations();
         HandlePlayerInput();
         UpdateEnemyDirections();
 
         _player.Tick(Time.deltaTime);
         for (var i = 0; i < _enemies.Count; i++)
         {
+            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            {
+                continue;
+            }
+
             _enemies[i].Tick(Time.deltaTime);
         }
 
@@ -172,6 +179,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         for (var i = 0; i < _enemies.Count; i++)
         {
             var enemy = _enemies[i];
+            if (_eliminatedFactions.Contains(enemy.Faction))
+            {
+                continue;
+            }
+
             var aiState = _enemyAiStates[i];
             UpdateEnemyAi(enemy, aiState);
 
@@ -277,6 +289,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var enemyCells = 0;
         for (var i = 0; i < _enemies.Count; i++)
         {
+            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            {
+                continue;
+            }
+
             enemyCells += _board.CountOwnedCells(_enemies[i].Faction);
         }
 
@@ -298,9 +315,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _resourceCounter.text =
             "Resources\n" +
             "You: " + _player.CollectedResources + " | ATK " + _player.AttackResources + "\n" +
-            "Bot A: " + (_enemies.Count > 0 ? _enemies[0].CollectedResources : 0) + " | ATK " + (_enemies.Count > 0 ? _enemies[0].AttackResources : 0) + "\n" +
-            "Bot B: " + (_enemies.Count > 1 ? _enemies[1].CollectedResources : 0) + " | ATK " + (_enemies.Count > 1 ? _enemies[1].AttackResources : 0) + "\n" +
-            "Bot C: " + (_enemies.Count > 2 ? _enemies[2].CollectedResources : 0) + " | ATK " + (_enemies.Count > 2 ? _enemies[2].AttackResources : 0) + "\n" +
+            "Bot A: " + GetEnemyResourceLine(0) + "\n" +
+            "Bot B: " + GetEnemyResourceLine(1) + "\n" +
+            "Bot C: " + GetEnemyResourceLine(2) + "\n" +
             "Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
     }
 
@@ -420,8 +437,15 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         var playerCells = _board.CountOwnedCells(PaperFaction.Player);
         var enemyCells = 0;
+        var activeEnemyCount = 0;
         for (var i = 0; i < _enemies.Count; i++)
         {
+            if (_eliminatedFactions.Contains(_enemies[i].Faction))
+            {
+                continue;
+            }
+
+            activeEnemyCount++;
             enemyCells += _board.CountOwnedCells(_enemies[i].Faction);
         }
 
@@ -434,6 +458,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         if (playerCells < WinCellTarget && enemyCells < WinCellTarget)
         {
+            if (activeEnemyCount <= 0)
+            {
+                _isGameOver = true;
+                _status.text = "Player Wins\nAll Enemies Eliminated";
+            }
+
             return;
         }
 
@@ -489,10 +519,18 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
             if (battle.CounterText != null)
             {
+                var firstActor = GetActor(battle.FirstFaction);
+                var secondActor = GetActor(battle.SecondFaction);
+                if (firstActor == null || secondActor == null)
+                {
+                    battle.CounterText.gameObject.SetActive(false);
+                    continue;
+                }
+
                 battle.CounterText.gameObject.SetActive(true);
                 battle.CounterText.transform.position = activePair.Center + new Vector3(0f, 0.45f, -0.35f);
-                battle.CounterText.text = GetFactionLabel(battle.FirstFaction) + " " + GetActor(battle.FirstFaction).AttackResources +
-                    " / " + GetActor(battle.SecondFaction).AttackResources + " " + GetFactionLabel(battle.SecondFaction);
+                battle.CounterText.text = GetFactionLabel(battle.FirstFaction) + " " + firstActor.AttackResources +
+                    " / " + secondActor.AttackResources + " " + GetFactionLabel(battle.SecondFaction);
             }
         }
     }
@@ -637,8 +675,49 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         return new Color(1f, 0.55f, 0.25f, 1f);
     }
 
+    private void UpdateEliminations()
+    {
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var enemy = _enemies[i];
+            if (_eliminatedFactions.Contains(enemy.Faction))
+            {
+                continue;
+            }
+
+            if (_board.CountOwnedCells(enemy.Faction) > 0)
+            {
+                continue;
+            }
+
+            _eliminatedFactions.Add(enemy.Faction);
+            enemy.gameObject.SetActive(false);
+        }
+    }
+
+    private string GetEnemyResourceLine(int index)
+    {
+        if (index >= _enemies.Count)
+        {
+            return "0 | ATK 0";
+        }
+
+        var enemy = _enemies[index];
+        if (_eliminatedFactions.Contains(enemy.Faction))
+        {
+            return "OUT";
+        }
+
+        return enemy.CollectedResources + " | ATK " + enemy.AttackResources;
+    }
+
     private PaperPrototypeActor GetActor(PaperFaction faction)
     {
+        if (_eliminatedFactions.Contains(faction))
+        {
+            return null;
+        }
+
         if (_player.Faction == faction)
         {
             return _player;
