@@ -9,8 +9,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private enum EnemyAiPhase
     {
         ExitTerritory,
-        SweepArc,
-        SeekResource,
+        SweepSide,
+        SweepForward,
         ReturnHome
     }
 
@@ -28,8 +28,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
         public Vector2Int ExitCell;
-        public Vector2Int ArcCell;
-        public Vector2Int LoopCell;
+        public Vector2Int SideCell;
+        public Vector2Int ForwardCell;
         public Vector2Int ReturnCell;
         public Vector2Int ResourceCell;
         public Vector3 LastWorldPosition;
@@ -62,7 +62,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float EnemyStuckReplanDelay = 0.55f;
     private const float EnemyTrailAvoidanceRadius = 2.1f;
     private const float EnemyTrailAvoidanceWeight = 1.35f;
-    private const float EnemyArcRadius = 3.5f;
+    private const int EnemyLoopSideDistance = 3;
+    private const int EnemyLoopForwardPadding = 1;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -326,8 +327,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
             ExitCell = enemy.SpawnCell,
-            ArcCell = enemy.SpawnCell,
-            LoopCell = enemy.SpawnCell,
+            SideCell = enemy.SpawnCell,
+            ForwardCell = enemy.SpawnCell,
             ReturnCell = enemy.SpawnCell,
             ResourceCell = enemy.SpawnCell
         });
@@ -634,20 +635,20 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             case EnemyAiPhase.ExitTerritory:
                 if (enemy.TrailLength > 0 || IsNearCell(enemy.CurrentCell, aiState.ExitCell, 1))
                 {
-                    aiState.Phase = EnemyAiPhase.SweepArc;
-                    aiState.TargetCell = aiState.ArcCell;
+                    aiState.Phase = EnemyAiPhase.SweepSide;
+                    aiState.TargetCell = aiState.SideCell;
                 }
                 break;
-            case EnemyAiPhase.SweepArc:
-                if (IsNearCell(enemy.CurrentCell, aiState.ArcCell, 1)
+            case EnemyAiPhase.SweepSide:
+                if (IsNearCell(enemy.CurrentCell, aiState.SideCell, 1)
                     || enemy.TrailLength >= Mathf.Max(2, GetPreferredTrailLength(aiState.Style) / 2))
                 {
-                    aiState.Phase = EnemyAiPhase.SeekResource;
-                    aiState.TargetCell = aiState.LoopCell;
+                    aiState.Phase = EnemyAiPhase.SweepForward;
+                    aiState.TargetCell = aiState.ForwardCell;
                 }
                 break;
-            case EnemyAiPhase.SeekResource:
-                if (IsNearCell(enemy.CurrentCell, aiState.LoopCell, 1)
+            case EnemyAiPhase.SweepForward:
+                if (IsNearCell(enemy.CurrentCell, aiState.ForwardCell, 1)
                     || enemy.TrailLength >= GetPreferredTrailLength(aiState.Style))
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
@@ -660,8 +661,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                     if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var replacementResource))
                     {
                         aiState.ResourceCell = replacementResource;
-                        RefreshEnemyLoopShape(enemy, aiState);
-                        aiState.TargetCell = aiState.LoopCell;
+                        RefreshEnemyLoopRectangle(enemy, aiState);
+                        aiState.TargetCell = aiState.ForwardCell;
                     }
                     else
                     {
@@ -701,13 +702,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.ExitCell = outsideExitCell;
         aiState.ResourceCell = resourceCell;
         aiState.ReturnCell = exitCell;
-        RefreshEnemyLoopShape(enemy, aiState);
+        RefreshEnemyLoopRectangle(enemy, aiState);
         aiState.TargetCell = outsideExitCell;
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
     }
 
-    private void RefreshEnemyLoopShape(PaperPrototypeActor enemy, EnemyAiState aiState)
+    private void RefreshEnemyLoopRectangle(PaperPrototypeActor enemy, EnemyAiState aiState)
     {
         var exitCell = aiState.ExitCell;
         var resourceCell = aiState.ResourceCell;
@@ -715,21 +716,35 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var travel = resourceCell - exitCell;
         if (travel == Vector2Int.zero)
         {
-            aiState.ArcCell = resourceCell;
-            aiState.LoopCell = resourceCell;
+            aiState.SideCell = resourceCell;
+            aiState.ForwardCell = resourceCell;
             return;
         }
 
-        var travelVector = new Vector2(travel.x, travel.y).normalized;
-        var perpendicular = style == EnemyAiStyle.Cautious || style == EnemyAiStyle.Opportunist
-            ? new Vector2(-travelVector.y, travelVector.x)
-            : new Vector2(travelVector.y, -travelVector.x);
+        var primaryStep = new Vector2Int(
+            travel.x == 0 ? 0 : (travel.x > 0 ? 1 : -1),
+            travel.y == 0 ? 0 : (travel.y > 0 ? 1 : -1));
 
-        var arcPreferred = (Vector2)exitCell + travelVector * 1.2f + perpendicular * EnemyArcRadius;
-        var loopPreferred = (Vector2)resourceCell + perpendicular * (EnemyArcRadius * 0.5f) + travelVector * 0.85f;
+        var preferHorizontal = Mathf.Abs(travel.x) >= Mathf.Abs(travel.y);
+        Vector2Int sideDirection;
+        Vector2Int forwardDirection;
 
-        aiState.ArcCell = FindEnemyRunCell(enemy, new Vector2Int(Mathf.RoundToInt(arcPreferred.x), Mathf.RoundToInt(arcPreferred.y)), resourceCell);
-        aiState.LoopCell = FindEnemyRunCell(enemy, new Vector2Int(Mathf.RoundToInt(loopPreferred.x), Mathf.RoundToInt(loopPreferred.y)), resourceCell);
+        if (preferHorizontal)
+        {
+            forwardDirection = new Vector2Int(primaryStep.x == 0 ? 1 : primaryStep.x, 0);
+            sideDirection = new Vector2Int(0, style == EnemyAiStyle.Cautious || style == EnemyAiStyle.Opportunist ? 1 : -1);
+        }
+        else
+        {
+            forwardDirection = new Vector2Int(0, primaryStep.y == 0 ? 1 : primaryStep.y);
+            sideDirection = new Vector2Int(style == EnemyAiStyle.Cautious || style == EnemyAiStyle.Opportunist ? -1 : 1, 0);
+        }
+
+        var sidePreferred = exitCell + (sideDirection * EnemyLoopSideDistance);
+        var forwardPreferred = resourceCell + (sideDirection * EnemyLoopSideDistance) + (forwardDirection * EnemyLoopForwardPadding);
+
+        aiState.SideCell = FindEnemyRunCell(enemy, sidePreferred, resourceCell);
+        aiState.ForwardCell = FindEnemyRunCell(enemy, forwardPreferred, resourceCell);
     }
 
     private Vector2Int FindEnemyRunCell(PaperPrototypeActor enemy, Vector2Int preferredCell, Vector2Int fallbackCell)
@@ -844,15 +859,22 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         if (aiState.Phase == EnemyAiPhase.ExitTerritory)
         {
-            aiState.Phase = EnemyAiPhase.SweepArc;
-            aiState.TargetCell = aiState.ArcCell;
+            aiState.Phase = EnemyAiPhase.SweepSide;
+            aiState.TargetCell = aiState.SideCell;
             return;
         }
 
-        if (aiState.Phase == EnemyAiPhase.SweepArc)
+        if (aiState.Phase == EnemyAiPhase.SweepSide)
         {
-            aiState.Phase = EnemyAiPhase.SeekResource;
-            aiState.TargetCell = aiState.LoopCell;
+            aiState.Phase = EnemyAiPhase.SweepForward;
+            aiState.TargetCell = aiState.ForwardCell;
+            return;
+        }
+
+        if (aiState.Phase == EnemyAiPhase.SweepForward)
+        {
+            aiState.Phase = EnemyAiPhase.ReturnHome;
+            UpdateEnemyReturnTarget(enemy, aiState);
             return;
         }
 
