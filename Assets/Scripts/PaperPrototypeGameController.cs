@@ -29,6 +29,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public Vector2Int TargetCell;
         public Vector2Int ExitCell;
         public Vector2Int ArcCell;
+        public Vector2Int LoopCell;
         public Vector2Int ReturnCell;
         public Vector2Int ResourceCell;
         public Vector3 LastWorldPosition;
@@ -326,6 +327,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             TargetCell = enemy.SpawnCell,
             ExitCell = enemy.SpawnCell,
             ArcCell = enemy.SpawnCell,
+            LoopCell = enemy.SpawnCell,
             ReturnCell = enemy.SpawnCell,
             ResourceCell = enemy.SpawnCell
         });
@@ -641,11 +643,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                     || enemy.TrailLength >= Mathf.Max(2, GetPreferredTrailLength(aiState.Style) / 2))
                 {
                     aiState.Phase = EnemyAiPhase.SeekResource;
-                    aiState.TargetCell = aiState.ResourceCell;
+                    aiState.TargetCell = aiState.LoopCell;
                 }
                 break;
             case EnemyAiPhase.SeekResource:
-                if (IsNearCell(enemy.CurrentCell, aiState.ResourceCell, 1)
+                if (IsNearCell(enemy.CurrentCell, aiState.LoopCell, 1)
                     || enemy.TrailLength >= GetPreferredTrailLength(aiState.Style))
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
@@ -658,8 +660,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                     if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var replacementResource))
                     {
                         aiState.ResourceCell = replacementResource;
-                        aiState.TargetCell = replacementResource;
-                        UpdateEnemyReturnTarget(enemy, aiState);
+                        RefreshEnemyLoopShape(enemy, aiState);
+                        aiState.TargetCell = aiState.LoopCell;
                     }
                     else
                     {
@@ -697,20 +699,25 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         aiState.Phase = EnemyAiPhase.ExitTerritory;
         aiState.ExitCell = outsideExitCell;
-        aiState.ReturnCell = exitCell;
         aiState.ResourceCell = resourceCell;
-        aiState.ArcCell = FindEnemyArcCell(enemy, outsideExitCell, resourceCell, aiState.Style);
+        aiState.ReturnCell = exitCell;
+        RefreshEnemyLoopShape(enemy, aiState);
         aiState.TargetCell = outsideExitCell;
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
     }
 
-    private Vector2Int FindEnemyArcCell(PaperPrototypeActor enemy, Vector2Int exitCell, Vector2Int resourceCell, EnemyAiStyle style)
+    private void RefreshEnemyLoopShape(PaperPrototypeActor enemy, EnemyAiState aiState)
     {
+        var exitCell = aiState.ExitCell;
+        var resourceCell = aiState.ResourceCell;
+        var style = aiState.Style;
         var travel = resourceCell - exitCell;
         if (travel == Vector2Int.zero)
         {
-            return resourceCell;
+            aiState.ArcCell = resourceCell;
+            aiState.LoopCell = resourceCell;
+            return;
         }
 
         var travelVector = new Vector2(travel.x, travel.y).normalized;
@@ -718,15 +725,22 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             ? new Vector2(-travelVector.y, travelVector.x)
             : new Vector2(travelVector.y, -travelVector.x);
 
-        var center = (Vector2)exitCell + travelVector * 1.2f + perpendicular * EnemyArcRadius;
-        var preferred = new Vector2Int(Mathf.RoundToInt(center.x), Mathf.RoundToInt(center.y));
-        var bestCell = resourceCell;
+        var arcPreferred = (Vector2)exitCell + travelVector * 1.2f + perpendicular * EnemyArcRadius;
+        var loopPreferred = (Vector2)resourceCell + perpendicular * (EnemyArcRadius * 0.5f) + travelVector * 0.85f;
+
+        aiState.ArcCell = FindEnemyRunCell(enemy, new Vector2Int(Mathf.RoundToInt(arcPreferred.x), Mathf.RoundToInt(arcPreferred.y)), resourceCell);
+        aiState.LoopCell = FindEnemyRunCell(enemy, new Vector2Int(Mathf.RoundToInt(loopPreferred.x), Mathf.RoundToInt(loopPreferred.y)), resourceCell);
+    }
+
+    private Vector2Int FindEnemyRunCell(PaperPrototypeActor enemy, Vector2Int preferredCell, Vector2Int fallbackCell)
+    {
+        var bestCell = fallbackCell;
         var foundCell = false;
         var bestScore = float.MaxValue;
 
-        for (var x = Mathf.Max(0, preferred.x - 3); x <= Mathf.Min(_board.Width - 1, preferred.x + 3); x++)
+        for (var x = Mathf.Max(0, preferredCell.x - 3); x <= Mathf.Min(_board.Width - 1, preferredCell.x + 3); x++)
         {
-            for (var y = Mathf.Max(0, preferred.y - 3); y <= Mathf.Min(_board.Height - 1, preferred.y + 3); y++)
+            for (var y = Mathf.Max(0, preferredCell.y - 3); y <= Mathf.Min(_board.Height - 1, preferredCell.y + 3); y++)
             {
                 var candidate = new Vector2Int(x, y);
                 if (_board.IsBlocked(candidate) || _board.GetOwner(candidate) == enemy.Faction)
@@ -735,10 +749,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 }
 
                 var score =
-                    Mathf.Abs(candidate.x - preferred.x) +
-                    Mathf.Abs(candidate.y - preferred.y) +
-                    Mathf.Abs(candidate.x - resourceCell.x) * 0.2f +
-                    Mathf.Abs(candidate.y - resourceCell.y) * 0.2f;
+                    Mathf.Abs(candidate.x - preferredCell.x) +
+                    Mathf.Abs(candidate.y - preferredCell.y) +
+                    Mathf.Abs(candidate.x - fallbackCell.x) * 0.2f +
+                    Mathf.Abs(candidate.y - fallbackCell.y) * 0.2f;
 
                 if (foundCell && score >= bestScore)
                 {
@@ -751,7 +765,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             }
         }
 
-        return foundCell ? bestCell : resourceCell;
+        return foundCell ? bestCell : fallbackCell;
     }
 
     private static bool IsNearCell(Vector2Int currentCell, Vector2Int targetCell, int tolerance)
@@ -825,6 +839,20 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         if (!enemy.IsOutsideTerritory)
         {
             PlanEnemyRun(enemy, aiState);
+            return;
+        }
+
+        if (aiState.Phase == EnemyAiPhase.ExitTerritory)
+        {
+            aiState.Phase = EnemyAiPhase.SweepArc;
+            aiState.TargetCell = aiState.ArcCell;
+            return;
+        }
+
+        if (aiState.Phase == EnemyAiPhase.SweepArc)
+        {
+            aiState.Phase = EnemyAiPhase.SeekResource;
+            aiState.TargetCell = aiState.LoopCell;
             return;
         }
 
