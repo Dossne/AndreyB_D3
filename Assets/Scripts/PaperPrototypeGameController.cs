@@ -13,8 +13,17 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         ReturnHome
     }
 
+    private enum EnemyAiStyle
+    {
+        Cautious,
+        Balanced,
+        Aggressive,
+        Opportunist
+    }
+
     private sealed class EnemyAiState
     {
+        public EnemyAiStyle Style;
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
         public Vector2Int ExitCell;
@@ -47,7 +56,6 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
     private const string MainMenuSceneName = "MainMenu";
-    private const int EnemyPreferredTrailLength = 6;
     private const float EnemyStuckReplanDelay = 0.55f;
 
     private PaperPrototypeBoard _board;
@@ -77,10 +85,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         _board = board;
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
-        CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
-        CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
-        CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
-        CreateEnemyIfActive("Enemy Four", PaperFaction.EnemyFour, new Color(0.62f, 0.9f, 0.38f, 1f));
+        CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f), EnemyAiStyle.Cautious);
+        CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f), EnemyAiStyle.Balanced);
+        CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f), EnemyAiStyle.Aggressive);
+        CreateEnemyIfActive("Enemy Four", PaperFaction.EnemyFour, new Color(0.62f, 0.9f, 0.38f, 1f), EnemyAiStyle.Opportunist);
         CreateFrontierRoot();
         CreateRuntimeUi();
         CreateStatus();
@@ -301,12 +309,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         return actor;
     }
 
-    private void CreateEnemy(string actorName, PaperFaction faction, Color color)
+    private void CreateEnemy(string actorName, PaperFaction faction, Color color, EnemyAiStyle style)
     {
         var enemy = CreateActor(actorName, faction, _board.GetSpawnCell(faction), color);
         _enemies.Add(enemy);
         _enemyAiStates.Add(new EnemyAiState
         {
+            Style = style,
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
             ExitCell = enemy.SpawnCell,
@@ -316,14 +325,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _lastEnemyGrowthRows[faction] = null;
     }
 
-    private void CreateEnemyIfActive(string actorName, PaperFaction faction, Color color)
+    private void CreateEnemyIfActive(string actorName, PaperFaction faction, Color color, EnemyAiStyle style)
     {
         if (!_board.IsFactionActive(faction))
         {
             return;
         }
 
-        CreateEnemy(actorName, faction, color);
+        CreateEnemy(actorName, faction, color, style);
     }
 
     private void CreateRuntimeUi()
@@ -619,7 +628,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 break;
             case EnemyAiPhase.SeekResource:
                 if (enemy.CurrentCell == aiState.ResourceCell
-                    || enemy.TrailLength >= EnemyPreferredTrailLength)
+                    || enemy.TrailLength >= GetPreferredTrailLength(aiState.Style))
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
                     UpdateEnemyReturnTarget(enemy, aiState);
@@ -651,7 +660,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void PlanEnemyRun(PaperPrototypeActor enemy, EnemyAiState aiState)
     {
         var resourceCell = enemy.SpawnCell;
-        if (!_board.TryGetClosestResourceCell(enemy.CurrentCell, out resourceCell))
+        if (!_board.TryGetWeightedResourceCell(enemy.CurrentCell, _player.CurrentCell, GetPressureWeight(aiState.Style), out resourceCell))
         {
             resourceCell = FindNeutralCellNearPlayer(enemy);
         }
@@ -669,6 +678,36 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.TargetCell = exitCell;
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
+    }
+
+    private static int GetPreferredTrailLength(EnemyAiStyle style)
+    {
+        switch (style)
+        {
+            case EnemyAiStyle.Cautious:
+                return 4;
+            case EnemyAiStyle.Aggressive:
+                return 8;
+            case EnemyAiStyle.Opportunist:
+                return 7;
+            default:
+                return 6;
+        }
+    }
+
+    private static float GetPressureWeight(EnemyAiStyle style)
+    {
+        switch (style)
+        {
+            case EnemyAiStyle.Cautious:
+                return 0.15f;
+            case EnemyAiStyle.Aggressive:
+                return 0.7f;
+            case EnemyAiStyle.Opportunist:
+                return 0.45f;
+            default:
+                return 0.3f;
+        }
     }
 
     private void UpdateEnemyReturnTarget(PaperPrototypeActor enemy, EnemyAiState aiState)

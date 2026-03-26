@@ -459,6 +459,39 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return foundCell;
     }
 
+    public bool TryGetWeightedResourceCell(Vector2Int origin, Vector2Int pressureTarget, float pressureWeight, out Vector2Int resourceCell)
+    {
+        resourceCell = default;
+        var foundResource = false;
+        var bestScore = float.MaxValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (!_cells[x, y].HasResource)
+                {
+                    continue;
+                }
+
+                var candidate = new Vector2Int(x, y);
+                var distanceFromOrigin = Mathf.Abs(origin.x - candidate.x) + Mathf.Abs(origin.y - candidate.y);
+                var distanceFromPressure = Mathf.Abs(pressureTarget.x - candidate.x) + Mathf.Abs(pressureTarget.y - candidate.y);
+                var score = distanceFromOrigin + distanceFromPressure * pressureWeight;
+                if (foundResource && score >= bestScore)
+                {
+                    continue;
+                }
+
+                foundResource = true;
+                bestScore = score;
+                resourceCell = candidate;
+            }
+        }
+
+        return foundResource;
+    }
+
     public int CollectResources(IEnumerable<Vector2Int> cells)
     {
         var collectedCount = 0;
