@@ -45,6 +45,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _status;
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
+    private readonly Dictionary<PaperFaction, TextMesh> _territoryPercentLabels = new Dictionary<PaperFaction, TextMesh>();
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
     private readonly Dictionary<string, FrontierBattleState> _frontierBattles = new Dictionary<string, FrontierBattleState>();
@@ -65,6 +66,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         CreateRuntimeUi();
         CreateStatus();
         CreateResourceCounter();
+        CreateTerritoryPercentLabels();
     }
 
     private void Update()
@@ -94,6 +96,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         RefreshFrontiers(frontierSegments);
         UpdateStatus();
         UpdateResourceCounter();
+        UpdateTerritoryPercentLabels();
         CheckWinState();
     }
 
@@ -284,6 +287,29 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _resourceCounter.color = new Color(0.45f, 0.95f, 0.35f, 1f);
     }
 
+    private void CreateTerritoryPercentLabels()
+    {
+        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.35f, 1f, 1f, 1f));
+        CreateTerritoryPercentLabel(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f));
+        CreateTerritoryPercentLabel(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f));
+        CreateTerritoryPercentLabel(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f));
+    }
+
+    private void CreateTerritoryPercentLabel(PaperFaction faction, string objectName, Color color)
+    {
+        var textObject = new GameObject(objectName);
+        textObject.transform.SetParent(transform, false);
+        textObject.transform.position = _board.GetWorldPosition(_board.GetSpawnCell(faction)) + new Vector3(0f, 1.4f, -0.5f);
+
+        var text = textObject.AddComponent<TextMesh>();
+        text.fontSize = 34;
+        text.characterSize = 0.08f;
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        text.color = color;
+        _territoryPercentLabels[faction] = text;
+    }
+
     private void UpdateStatus()
     {
         var playerCells = _board.CountOwnedCells(PaperFaction.Player);
@@ -304,6 +330,31 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             "Move: Stick / WASD / Arrows\n" +
             "Player: " + playerCells + " (" + Mathf.RoundToInt((playerCells / (float)totalCells) * 100f) + "%)" +
             "   Enemy: " + enemyCells + " (" + Mathf.RoundToInt((enemyCells / (float)totalCells) * 100f) + "%)";
+    }
+
+    private void UpdateTerritoryPercentLabels()
+    {
+        var totalCells = _board.Width * _board.Height;
+        foreach (var entry in _territoryPercentLabels)
+        {
+            var faction = entry.Key;
+            var label = entry.Value;
+            if (label == null)
+            {
+                continue;
+            }
+
+            if (faction != PaperFaction.Player && GetActor(faction) == null)
+            {
+                label.gameObject.SetActive(false);
+                continue;
+            }
+
+            var ownedCells = _board.CountOwnedCells(faction);
+            var percent = Mathf.RoundToInt((ownedCells / (float)totalCells) * 100f);
+            label.gameObject.SetActive(true);
+            label.text = percent + "%";
+        }
     }
 
     private void UpdateResourceCounter()
