@@ -47,6 +47,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
     private float _resourceRespawnTimer;
     private bool _animateOwnershipChanges;
+    private readonly List<SpriteRenderer> _resourceEffectPool = new List<SpriteRenderer>();
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -375,6 +376,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             return false;
         }
 
+        PlayResourceDisappearEffect(cell, false);
         _cells[cell.x, cell.y].HasResource = false;
         RefreshCell(cell);
         return true;
@@ -446,6 +448,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                     continue;
                 }
 
+                PlayResourceDisappearEffect(new Vector2Int(x, y), true);
                 cell.HasAttackResource = false;
                 collectedCount++;
                 RefreshCell(new Vector2Int(x, y));
@@ -471,6 +474,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 continue;
             }
 
+            PlayResourceDisappearEffect(cell, true);
             cellData.HasAttackResource = false;
             collectedCount++;
             RefreshCell(cell);
@@ -1008,6 +1012,64 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
                 : new Color(0.96f, 0.18f, 0.16f, 0f);
         }
+    }
+
+    private void PlayResourceDisappearEffect(Vector2Int cell, bool isAttackResource)
+    {
+        var effectRenderer = GetPooledEffectRenderer();
+        effectRenderer.gameObject.SetActive(true);
+        effectRenderer.transform.position = GetWorldPosition(cell) + new Vector3(0f, 0f, -0.03f);
+        effectRenderer.sprite = isAttackResource ? _circleSprite : _sprite;
+        effectRenderer.drawMode = isAttackResource ? SpriteDrawMode.Simple : SpriteDrawMode.Sliced;
+        effectRenderer.size = isAttackResource ? Vector2.one : Vector2.one * (CellSize * 0.95f);
+        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : 1f);
+        effectRenderer.color = isAttackResource
+            ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
+            : new Color(0.45f, 0.95f, 0.35f, 1f);
+
+        StartCoroutine(AnimateResourceDisappear(effectRenderer, isAttackResource));
+    }
+
+    private SpriteRenderer GetPooledEffectRenderer()
+    {
+        for (var i = 0; i < _resourceEffectPool.Count; i++)
+        {
+            if (!_resourceEffectPool[i].gameObject.activeSelf)
+            {
+                return _resourceEffectPool[i];
+            }
+        }
+
+        var effectObject = new GameObject("Resource Effect");
+        effectObject.transform.SetParent(transform, false);
+
+        var effectRenderer = effectObject.AddComponent<SpriteRenderer>();
+        effectRenderer.sortingOrder = 3;
+        effectObject.SetActive(false);
+        _resourceEffectPool.Add(effectRenderer);
+        return effectRenderer;
+    }
+
+    private System.Collections.IEnumerator AnimateResourceDisappear(SpriteRenderer effectRenderer, bool isAttackResource)
+    {
+        var startColor = effectRenderer.color;
+        var startScale = effectRenderer.transform.localScale;
+        var targetScale = startScale * (isAttackResource ? 0.1f : 0.55f);
+        const float duration = 0.16f;
+        var elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            var progress = Mathf.Clamp01(elapsed / duration);
+            var eased = 1f - Mathf.Pow(1f - progress, 2f);
+
+            effectRenderer.transform.localScale = Vector3.Lerp(startScale, targetScale, eased);
+            effectRenderer.color = Color.Lerp(startColor, new Color(startColor.r, startColor.g, startColor.b, 0f), progress);
+            yield return null;
+        }
+
+        effectRenderer.gameObject.SetActive(false);
     }
 
     private static Color GetColor(PaperFaction faction, bool isBlocked, bool hasResource, bool hasAttackResource)
