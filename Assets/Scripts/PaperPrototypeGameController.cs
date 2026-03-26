@@ -398,7 +398,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         var textObject = new GameObject(objectName);
         textObject.transform.SetParent(transform, false);
-        textObject.transform.position = new Vector3(-9.2f, 4.8f - (hudIndex * 0.72f), -1f);
+        textObject.transform.position = new Vector3(-10.0f, 4.8f - (hudIndex * 0.72f), -1f);
 
         var text = textObject.AddComponent<TextMesh>();
         text.fontSize = 34;
