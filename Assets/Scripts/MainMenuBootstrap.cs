@@ -9,13 +9,31 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
     private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
+    private static bool _isSubscribed;
     private RectTransform _startButtonRect;
     private bool _isLoading;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void EnsureBootstrap()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneBootstrap()
     {
-        if (SceneManager.GetActiveScene().name != MainMenuSceneName)
+        if (_isSubscribed)
+        {
+            return;
+        }
+
+        _isSubscribed = true;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        TryCreateBootstrap(SceneManager.GetActiveScene());
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        TryCreateBootstrap(scene);
+    }
+
+    private static void TryCreateBootstrap(Scene scene)
+    {
+        if (scene.name != MainMenuSceneName)
         {
             return;
         }
