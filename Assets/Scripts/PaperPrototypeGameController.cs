@@ -57,6 +57,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float FrontierAttackTickInterval = 2f;
     private const string MainMenuSceneName = "MainMenu";
     private const float EnemyStuckReplanDelay = 0.55f;
+    private const float EnemyTrailAvoidanceRadius = 2.1f;
+    private const float EnemyTrailAvoidanceWeight = 1.35f;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -293,6 +295,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             UpdateEnemyAi(enemy, aiState, deltaTime);
 
             var direction = (Vector2)(_board.GetWorldPosition(aiState.TargetCell) - enemy.transform.position);
+            direction = ApplyEnemyTrailAvoidance(enemy, direction);
             if (direction.sqrMagnitude > 0.01f)
             {
                 enemy.SetMoveDirection(direction.normalized);
@@ -750,6 +753,51 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         aiState.Phase = EnemyAiPhase.ReturnHome;
         UpdateEnemyReturnTarget(enemy, aiState);
+    }
+
+    private Vector2 ApplyEnemyTrailAvoidance(PaperPrototypeActor enemy, Vector2 targetDirection)
+    {
+        var avoidance = Vector2.zero;
+        var radiusSqr = EnemyTrailAvoidanceRadius * EnemyTrailAvoidanceRadius;
+
+        AccumulateTrailAvoidance(enemy, _player, ref avoidance, radiusSqr);
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var otherEnemy = _enemies[i];
+            if (!IsEnemyActive(otherEnemy) || otherEnemy == enemy)
+            {
+                continue;
+            }
+
+            AccumulateTrailAvoidance(enemy, otherEnemy, ref avoidance, radiusSqr);
+        }
+
+        if (avoidance.sqrMagnitude <= 0.0001f)
+        {
+            return targetDirection;
+        }
+
+        var blendedDirection = targetDirection.normalized + avoidance.normalized * EnemyTrailAvoidanceWeight;
+        return blendedDirection.sqrMagnitude > 0.0001f ? blendedDirection.normalized : targetDirection;
+    }
+
+    private void AccumulateTrailAvoidance(PaperPrototypeActor enemy, PaperPrototypeActor threatActor, ref Vector2 avoidance, float radiusSqr)
+    {
+        var trailCells = threatActor.TrailCells;
+        for (var i = 0; i < trailCells.Count; i++)
+        {
+            var trailWorld = _board.GetWorldPosition(trailCells[i]);
+            var offset = (Vector2)(enemy.transform.position - trailWorld);
+            var distanceSqr = offset.sqrMagnitude;
+            if (distanceSqr <= 0.0001f || distanceSqr > radiusSqr)
+            {
+                continue;
+            }
+
+            var falloff = 1f - Mathf.Clamp01(Mathf.Sqrt(distanceSqr) / EnemyTrailAvoidanceRadius);
+            avoidance += offset.normalized * falloff;
+        }
     }
 
     private Vector2Int FindNeutralCellNearPlayer(PaperPrototypeActor enemy)
