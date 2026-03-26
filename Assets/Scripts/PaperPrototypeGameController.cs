@@ -615,7 +615,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             if (aiState.Phase != EnemyAiPhase.ExitTerritory
                 || aiState.TargetCell == enemy.CurrentCell
-                || _board.GetOwner(aiState.TargetCell) != enemy.Faction)
+                || _board.IsBlocked(aiState.TargetCell))
             {
                 PlanEnemyRun(enemy, aiState);
             }
@@ -679,6 +679,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.ReturnCell = exitCell;
         aiState.ResourceCell = resourceCell;
         aiState.TargetCell = exitCell;
+        if (_board.TryGetAdjacentOpenCellToward(exitCell, enemy.Faction, resourceCell, out var outsideExitCell))
+        {
+            aiState.TargetCell = outsideExitCell;
+        }
+
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
     }

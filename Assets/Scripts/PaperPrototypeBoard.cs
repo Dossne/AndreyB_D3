@@ -459,6 +459,34 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return foundCell;
     }
 
+    public bool TryGetAdjacentOpenCellToward(Vector2Int originCell, PaperFaction faction, Vector2Int targetCell, out Vector2Int openCell)
+    {
+        openCell = default;
+        var foundCell = false;
+        var bestDistance = int.MaxValue;
+
+        for (var i = 0; i < NeighborOffsets.Length; i++)
+        {
+            var candidate = originCell + NeighborOffsets[i];
+            if (!Contains(candidate) || _cells[candidate.x, candidate.y].IsBlocked || GetOwner(candidate) == faction)
+            {
+                continue;
+            }
+
+            var distance = Mathf.Abs(candidate.x - targetCell.x) + Mathf.Abs(candidate.y - targetCell.y);
+            if (foundCell && distance >= bestDistance)
+            {
+                continue;
+            }
+
+            foundCell = true;
+            bestDistance = distance;
+            openCell = candidate;
+        }
+
+        return foundCell;
+    }
+
     public bool TryGetWeightedResourceCell(Vector2Int origin, Vector2Int pressureTarget, float pressureWeight, out Vector2Int resourceCell)
     {
         resourceCell = default;
