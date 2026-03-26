@@ -36,6 +36,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private const float InputDeadZone = 0.2f;
     private const float PointerDeltaThreshold = 4f;
+    private const float PointerSensitivity = 0.5f;
     private const int GrowthCost = 1;
     private const float WinCoverageTarget = 0.5f;
     private const float FrontierAttackDrainPerSecond = 1f;
@@ -212,7 +213,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                     continue;
                 }
 
-                direction = touch.deltaPosition.normalized;
+                direction = Vector2.ClampMagnitude(touch.deltaPosition / PointerDeltaThreshold, 1f) * PointerSensitivity;
                 return true;
             }
         }
@@ -233,7 +234,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return false;
         }
 
-        direction = direction.normalized;
+        direction = Vector2.ClampMagnitude(direction, 1f) * PointerSensitivity;
         return true;
     }
 
