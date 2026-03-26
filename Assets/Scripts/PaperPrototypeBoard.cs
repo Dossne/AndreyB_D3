@@ -3,6 +3,9 @@ using UnityEngine;
 
 public sealed class PaperPrototypeBoard : MonoBehaviour
 {
+    private const int LevelOne = 1;
+    private const int LevelTwo = 2;
+
     public struct FrontierSegment
     {
         public Vector3 Start;
@@ -32,19 +35,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private CellData[,] _cells;
     private Sprite _sprite;
     private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
+    private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
+    private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
     private float _resourceRespawnTimer;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
     public float CellSize { get; private set; }
+    public int LevelIndex { get; private set; }
 
-    public void Initialize(int width, int height, float cellSize)
+    public void Initialize(int width, int height, float cellSize, int levelIndex)
     {
         Width = width;
         Height = height;
         CellSize = cellSize;
+        LevelIndex = levelIndex;
         _cells = new CellData[Width, Height];
         _sprite = CreateSprite();
+        _activeFactions.Clear();
+        _spawnCells.Clear();
 
         for (var x = 0; x < Width; x++)
         {
@@ -68,10 +77,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             }
         }
 
-        SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
-        SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
-        SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
-        SeedTerritory(PaperFaction.EnemyThree, new RectInt((Width / 2) - 2, Height - 7, 5, 5));
+        ConfigureLevel(levelIndex);
         SpawnInitialResources();
         RefreshAll();
     }
@@ -185,19 +191,17 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     public Vector2Int GetSpawnCell(PaperFaction faction)
     {
-        switch (faction)
+        if (_spawnCells.TryGetValue(faction, out var spawnCell))
         {
-            case PaperFaction.Player:
-                return new Vector2Int(4, 9);
-            case PaperFaction.Enemy:
-                return new Vector2Int(Width - 5, 13);
-            case PaperFaction.EnemyTwo:
-                return new Vector2Int(Width - 5, 5);
-            case PaperFaction.EnemyThree:
-                return new Vector2Int(Width / 2, Height - 5);
-            default:
-                return new Vector2Int(Width / 2, Height / 2);
+            return spawnCell;
         }
+
+        return new Vector2Int(Width / 2, Height / 2);
+    }
+
+    public bool IsFactionActive(PaperFaction faction)
+    {
+        return _activeFactions.Contains(faction);
     }
 
     public int CountOwnedCells(PaperFaction faction)
@@ -434,6 +438,9 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void SeedTerritory(PaperFaction faction, RectInt rect)
     {
+        _activeFactions.Add(faction);
+        _spawnCells[faction] = new Vector2Int(rect.xMin + (rect.width / 2), rect.yMin + (rect.height / 2));
+
         for (var x = rect.xMin; x < rect.xMax; x++)
         {
             for (var y = rect.yMin; y < rect.yMax; y++)
@@ -447,6 +454,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         BuildRandomResourceGenerators();
         RespawnResourcesOnGenerators();
+    }
+
+    private void ConfigureLevel(int levelIndex)
+    {
+        switch (levelIndex)
+        {
+            case LevelTwo:
+                SeedTerritory(PaperFaction.Player, new RectInt((Width / 2) - 2, (Height / 2) - 2, 5, 5));
+                SeedTerritory(PaperFaction.Enemy, new RectInt(2, Height - 7, 5, 5));
+                SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 2, 5, 5));
+                break;
+            case LevelOne:
+            default:
+                SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
+                SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
+                SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
+                SeedTerritory(PaperFaction.EnemyThree, new RectInt((Width / 2) - 2, Height - 7, 5, 5));
+                break;
+        }
     }
 
     private void RespawnResourcesRandomly()

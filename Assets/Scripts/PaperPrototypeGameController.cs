@@ -62,9 +62,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         _board = board;
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
-        CreateEnemy("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
-        CreateEnemy("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
-        CreateEnemy("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
+        CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
+        CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
+        CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
         CreateFrontierRoot();
         CreateRuntimeUi();
         CreateStatus();
@@ -224,6 +224,16 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _lastEnemyGrowthRows[faction] = null;
     }
 
+    private void CreateEnemyIfActive(string actorName, PaperFaction faction, Color color)
+    {
+        if (!_board.IsFactionActive(faction))
+        {
+            return;
+        }
+
+        CreateEnemy(actorName, faction, color);
+    }
+
     private void CreateRuntimeUi()
     {
         var canvasObject = new GameObject("Runtime UI");
@@ -294,9 +304,19 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void CreateTerritoryPercentLabels()
     {
         CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.35f, 1f, 1f, 1f));
-        CreateTerritoryPercentLabel(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f));
-        CreateTerritoryPercentLabel(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f));
-        CreateTerritoryPercentLabel(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f));
+        CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f));
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f));
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f));
+    }
+
+    private void CreateTerritoryPercentLabelIfActive(PaperFaction faction, string objectName, Color color)
+    {
+        if (!_board.IsFactionActive(faction))
+        {
+            return;
+        }
+
+        CreateTerritoryPercentLabel(faction, objectName, color);
     }
 
     private void CreateTerritoryPercentLabel(PaperFaction faction, string objectName, Color color)
@@ -368,11 +388,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
-        _resourceCounter.text =
-            "You: " + _board.CountOwnedCells(PaperFaction.Player) + " | ATK " + _player.AttackResources +
-            "   Bot A: " + GetEnemyTerritoryLine(0) +
-            "   Bot B: " + GetEnemyTerritoryLine(1) +
-            "   Bot C: " + GetEnemyTerritoryLine(2);
+        var text = "You: " + _board.CountOwnedCells(PaperFaction.Player) + " | ATK " + _player.AttackResources;
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            text += "   Bot " + (char)('A' + i) + ": " + GetEnemyTerritoryLine(i);
+        }
+
+        _resourceCounter.text = text;
     }
 
     private void Kill(PaperPrototypeActor actor)

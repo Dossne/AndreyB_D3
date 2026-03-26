@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 public sealed class PaperPrototypeBootstrap : MonoBehaviour
 {
     private const string GameplaySceneName = "SampleScene";
+    private const string SelectedLevelKey = "selected_level";
     private static bool _isSubscribed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -44,10 +45,11 @@ public sealed class PaperPrototypeBootstrap : MonoBehaviour
     private void Awake()
     {
         ConfigureCamera();
+        var selectedLevel = Mathf.Max(1, PlayerPrefs.GetInt(SelectedLevelKey, 1));
 
         var boardObject = new GameObject("Paper Prototype Board");
         var board = boardObject.AddComponent<PaperPrototypeBoard>();
-        board.Initialize(28, 18, 0.6f);
+        board.Initialize(28, 18, 0.6f, selectedLevel);
 
         var controllerObject = new GameObject("Paper Prototype Controller");
         var controller = controllerObject.AddComponent<PaperPrototypeGameController>();
