@@ -101,9 +101,16 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         var capturedCells = _board.CaptureEnclosedArea(Faction, _trailCells);
         var collected = _board.CollectResources(_trailCells);
         collected += _board.CollectResources(capturedCells);
+        var collectedAttack = _board.CollectForeignAttackResources(_trailCells, Faction);
+        collectedAttack += _board.CollectForeignAttackResources(capturedCells, Faction);
         if (collected > 0)
         {
             AddResources(collected);
+        }
+
+        if (collectedAttack > 0)
+        {
+            AddAttackResources(collectedAttack);
         }
 
         ClearTrail();

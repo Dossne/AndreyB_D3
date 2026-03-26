@@ -395,6 +395,30 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return collectedCount;
     }
 
+    public int CollectForeignAttackResources(IEnumerable<Vector2Int> cells, PaperFaction collectorFaction)
+    {
+        var collectedCount = 0;
+        foreach (var cell in cells)
+        {
+            if (!Contains(cell))
+            {
+                continue;
+            }
+
+            var cellData = _cells[cell.x, cell.y];
+            if (!cellData.HasAttackResource || cellData.Owner == collectorFaction || cellData.Owner == PaperFaction.Neutral)
+            {
+                continue;
+            }
+
+            cellData.HasAttackResource = false;
+            collectedCount++;
+            RefreshCell(cell);
+        }
+
+        return collectedCount;
+    }
+
     public List<FrontierSegment> GetFrontierSegments()
     {
         var segments = new List<FrontierSegment>();
