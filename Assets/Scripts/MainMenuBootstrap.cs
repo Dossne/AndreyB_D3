@@ -9,8 +9,21 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
     private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string SelectedLevelKey = "selected_level";
+    private static readonly Vector2[] LevelNodePositions =
+    {
+        new Vector2(-430f, -20f),
+        new Vector2(-180f, 120f),
+        new Vector2(80f, 10f),
+        new Vector2(330f, 150f),
+        new Vector2(520f, 0f)
+    };
+
     private static bool _isSubscribed;
+    private static Sprite _circleSprite;
     private RectTransform _startButtonRect;
+    private Text _selectionText;
+    private int _selectedLevel = 1;
     private bool _isLoading;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -49,8 +62,10 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void Awake()
     {
+        _selectedLevel = Mathf.Max(1, PlayerPrefs.GetInt(SelectedLevelKey, 1));
         ConfigureCamera();
         CreateMenuUi();
+        RefreshSelectedLevelUi();
     }
 
     private void Update()
@@ -88,16 +103,118 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         EnsureEventSystem();
+        CreateBackground(canvasObject.transform);
 
-        var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 180f), new Vector2(900f, 140f), 72, "Territory Game");
+        var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 350f), new Vector2(900f, 140f), 72, "Territory Game");
         title.alignment = TextAnchor.MiddleCenter;
         title.color = Color.white;
 
-        var subtitle = CreateText("Subtitle", canvasObject.transform, new Vector2(0f, 80f), new Vector2(900f, 80f), 28, "Capture territory and break the front");
+        var subtitle = CreateText("Subtitle", canvasObject.transform, new Vector2(0f, 260f), new Vector2(900f, 80f), 28, "Choose a route and launch the next clash");
         subtitle.alignment = TextAnchor.MiddleCenter;
         subtitle.color = new Color(0.8f, 0.85f, 0.9f, 1f);
 
+        CreateLevelMap(canvasObject.transform);
         CreateStartButton(canvasObject.transform);
+    }
+
+    private void CreateBackground(Transform parent)
+    {
+        var glow = CreatePanel("Glow", parent, Vector2.zero, new Vector2(1600f, 820f), new Color(0.09f, 0.16f, 0.14f, 0.55f));
+        glow.transform.SetAsFirstSibling();
+    }
+
+    private void CreateLevelMap(Transform parent)
+    {
+        var mapRoot = new GameObject("Level Map");
+        mapRoot.transform.SetParent(parent, false);
+        var mapRect = mapRoot.AddComponent<RectTransform>();
+        mapRect.sizeDelta = new Vector2(1300f, 520f);
+        mapRect.anchoredPosition = new Vector2(0f, 20f);
+
+        DrawRoads(mapRect);
+
+        for (var i = 0; i < LevelNodePositions.Length; i++)
+        {
+            CreateLevelNode(mapRect, i + 1, LevelNodePositions[i]);
+        }
+
+        _selectionText = CreateText("Selection", mapRect, new Vector2(0f, -210f), new Vector2(700f, 60f), 30, string.Empty);
+        _selectionText.alignment = TextAnchor.MiddleCenter;
+        _selectionText.color = new Color(0.95f, 0.92f, 0.7f, 1f);
+    }
+
+    private void DrawRoads(RectTransform parent)
+    {
+        for (var i = 0; i < LevelNodePositions.Length - 1; i++)
+        {
+            DrawWavyRoad(parent, LevelNodePositions[i], LevelNodePositions[i + 1], i);
+        }
+    }
+
+    private void DrawWavyRoad(RectTransform parent, Vector2 start, Vector2 end, int seed)
+    {
+        const int segments = 14;
+        Vector2 previousPoint = start;
+
+        for (var i = 1; i <= segments; i++)
+        {
+            var t = i / (float)segments;
+            var point = Vector2.Lerp(start, end, t);
+            point.y += Mathf.Sin((t + seed * 0.17f) * Mathf.PI * 2f) * 26f;
+            CreateRoadSegment(parent, previousPoint, point, new Color(0.72f, 0.62f, 0.42f, 0.95f), 16f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(0.35f, 0.25f, 0.16f, 0.8f), 6f);
+            previousPoint = point;
+        }
+    }
+
+    private void CreateRoadSegment(RectTransform parent, Vector2 start, Vector2 end, Color color, float thickness)
+    {
+        var roadObject = new GameObject("Road Segment");
+        roadObject.transform.SetParent(parent, false);
+
+        var rect = roadObject.AddComponent<RectTransform>();
+        var direction = end - start;
+        rect.sizeDelta = new Vector2(direction.magnitude, thickness);
+        rect.anchoredPosition = (start + end) * 0.5f;
+        rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
+
+        var image = roadObject.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+    }
+
+    private void CreateLevelNode(RectTransform parent, int levelNumber, Vector2 position)
+    {
+        var nodeObject = new GameObject("Level " + levelNumber);
+        nodeObject.transform.SetParent(parent, false);
+
+        var rect = nodeObject.AddComponent<RectTransform>();
+        rect.sizeDelta = new Vector2(116f, 116f);
+        rect.anchoredPosition = position;
+
+        var image = nodeObject.AddComponent<Image>();
+        image.sprite = GetCircleSprite();
+        image.type = Image.Type.Simple;
+        image.color = GetNodeColor(levelNumber);
+
+        var button = nodeObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(() => SelectLevel(levelNumber));
+
+        var outlineObject = new GameObject("Outline");
+        outlineObject.transform.SetParent(nodeObject.transform, false);
+        var outlineRect = outlineObject.AddComponent<RectTransform>();
+        outlineRect.sizeDelta = new Vector2(132f, 132f);
+        var outlineImage = outlineObject.AddComponent<Image>();
+        outlineImage.sprite = GetCircleSprite();
+        outlineImage.type = Image.Type.Simple;
+        outlineImage.color = new Color(1f, 1f, 1f, 0.12f);
+        outlineImage.raycastTarget = false;
+        outlineObject.transform.SetAsFirstSibling();
+
+        var label = CreateText("Label", nodeObject.transform, Vector2.zero, rect.sizeDelta, 34, levelNumber.ToString());
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
     }
 
     private void CreateStartButton(Transform parent)
@@ -106,8 +223,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         buttonObject.transform.SetParent(parent, false);
 
         var rectTransform = buttonObject.AddComponent<RectTransform>();
-        rectTransform.sizeDelta = new Vector2(320f, 110f);
-        rectTransform.anchoredPosition = new Vector2(0f, -40f);
+        rectTransform.sizeDelta = new Vector2(360f, 110f);
+        rectTransform.anchoredPosition = new Vector2(0f, -310f);
 
         var image = buttonObject.AddComponent<Image>();
         image.color = new Color(0.18f, 0.72f, 0.42f, 1f);
@@ -121,6 +238,86 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var buttonText = CreateText("Label", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 42, "START");
         buttonText.alignment = TextAnchor.MiddleCenter;
         buttonText.color = Color.white;
+    }
+
+    private void SelectLevel(int levelNumber)
+    {
+        _selectedLevel = levelNumber;
+        PlayerPrefs.SetInt(SelectedLevelKey, _selectedLevel);
+        PlayerPrefs.Save();
+        RefreshSelectedLevelUi();
+    }
+
+    private void RefreshSelectedLevelUi()
+    {
+        if (_selectionText != null)
+        {
+            _selectionText.text = "Selected Level " + _selectedLevel;
+        }
+    }
+
+    private static Color GetNodeColor(int levelNumber)
+    {
+        switch (levelNumber)
+        {
+            case 1:
+                return new Color(0.28f, 0.63f, 0.42f, 1f);
+            case 2:
+                return new Color(0.89f, 0.56f, 0.25f, 1f);
+            case 3:
+                return new Color(0.82f, 0.36f, 0.31f, 1f);
+            case 4:
+                return new Color(0.32f, 0.58f, 0.78f, 1f);
+            default:
+                return new Color(0.63f, 0.48f, 0.76f, 1f);
+        }
+    }
+
+    private static Image CreatePanel(string name, Transform parent, Vector2 position, Vector2 size, Color color)
+    {
+        var panelObject = new GameObject(name);
+        panelObject.transform.SetParent(parent, false);
+
+        var rect = panelObject.AddComponent<RectTransform>();
+        rect.sizeDelta = size;
+        rect.anchoredPosition = position;
+
+        var image = panelObject.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static Sprite GetCircleSprite()
+    {
+        if (_circleSprite != null)
+        {
+            return _circleSprite;
+        }
+
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var radius = size * 0.5f - 2f;
+        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        var clear = new Color(1f, 1f, 1f, 0f);
+        var solid = Color.white;
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var pixelCenter = new Vector2(x, y);
+                var distance = Vector2.Distance(pixelCenter, center);
+                texture.SetPixel(x, y, distance <= radius ? solid : clear);
+            }
+        }
+
+        texture.Apply();
+        _circleSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+        return _circleSprite;
     }
 
     private static Text CreateText(string objectName, Transform parent, Vector2 anchoredPosition, Vector2 size, int fontSize, string content)
@@ -150,6 +347,9 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         }
 
         _isLoading = true;
+        PlayerPrefs.SetInt(SelectedLevelKey, _selectedLevel);
+        PlayerPrefs.Save();
+
         var buildIndex = SceneUtility.GetBuildIndexByScenePath(GameplayScenePath);
         if (buildIndex >= 0)
         {
