@@ -27,6 +27,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public Transform RootTransform;
         public SpriteRenderer Renderer;
         public SpriteRenderer GrowthResourceRenderer;
+        public SpriteRenderer GrowthResourceHighlightRenderer;
         public SpriteRenderer AttackResourceRenderer;
         public Coroutine OwnershipAnimation;
     }
@@ -34,8 +35,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private const int InitialResourceCount = 96;
     private const float ResourceRespawnInterval = 5f;
     private const float GrowthResourceWaveSpeed = 3.2f;
-    private const float GrowthResourceWaveWidth = 1.15f;
-    private const float GrowthResourceWaveIntensity = 0.38f;
+    private const float GrowthResourceWaveWidth = 1.6f;
+    private const float GrowthResourceWaveIntensity = 0.95f;
     private static readonly Vector2Int[] NeighborOffsets =
     {
         Vector2Int.up,
@@ -97,6 +98,16 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 growthResourceRenderer.sortingOrder = 1;
                 growthResourceObject.transform.localScale = Vector3.one * (CellSize * 0.86f);
 
+                var growthHighlightObject = new GameObject("Growth Resource Highlight");
+                growthHighlightObject.transform.SetParent(cellObject.transform, false);
+                growthHighlightObject.transform.localPosition = new Vector3(0f, 0f, -0.017f);
+
+                var growthHighlightRenderer = growthHighlightObject.AddComponent<SpriteRenderer>();
+                growthHighlightRenderer.sprite = _growthResourceSprite;
+                growthHighlightRenderer.color = new Color(1f, 1f, 1f, 0f);
+                growthHighlightRenderer.sortingOrder = 2;
+                growthHighlightObject.transform.localScale = Vector3.one * (CellSize * 0.91f);
+
                 var attackResourceObject = new GameObject("Attack Resource");
                 attackResourceObject.transform.SetParent(cellObject.transform, false);
                 attackResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.02f);
@@ -113,6 +124,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                     RootTransform = cellObject.transform,
                     Renderer = renderer,
                     GrowthResourceRenderer = growthResourceRenderer,
+                    GrowthResourceHighlightRenderer = growthHighlightRenderer,
                     AttackResourceRenderer = attackResourceRenderer
                 };
             }
@@ -162,6 +174,10 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
                 var brightness = 1f + waveStrength * GrowthResourceWaveIntensity;
                 renderer.color = new Color(brightness, brightness, brightness, 1f);
+                if (cellData.GrowthResourceHighlightRenderer != null)
+                {
+                    cellData.GrowthResourceHighlightRenderer.color = new Color(1f, 1f, 1f, waveStrength * 0.72f);
+                }
             }
         }
     }
@@ -1066,6 +1082,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             cellData.GrowthResourceRenderer.color = cellData.HasResource && !cellData.IsBlocked
                 ? new Color(1f, 1f, 1f, 1f)
                 : new Color(1f, 1f, 1f, 0f);
+        }
+
+        if (cellData.GrowthResourceHighlightRenderer != null)
+        {
+            cellData.GrowthResourceHighlightRenderer.color = new Color(1f, 1f, 1f, 0f);
         }
     }
 
