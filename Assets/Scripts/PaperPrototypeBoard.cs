@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -25,6 +26,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public bool HasAttackResource;
         public Transform RootTransform;
         public SpriteRenderer Renderer;
+        public SpriteRenderer GrowthResourceRenderer;
         public SpriteRenderer AttackResourceRenderer;
         public Coroutine OwnershipAnimation;
     }
@@ -41,6 +43,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private CellData[,] _cells;
     private Sprite _sprite;
+    private Sprite _growthResourceSprite;
     private Sprite _circleSprite;
     private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
     private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
@@ -62,6 +65,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         LevelIndex = levelIndex;
         _cells = new CellData[Width, Height];
         _sprite = CreateSprite();
+        _growthResourceSprite = LoadGrowthResourceSprite();
         _circleSprite = CreateCircleSprite();
         _activeFactions.Clear();
         _spawnCells.Clear();
@@ -80,6 +84,16 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 renderer.size = Vector2.one * (CellSize * 0.95f);
                 renderer.sortingOrder = 0;
 
+                var growthResourceObject = new GameObject("Growth Resource");
+                growthResourceObject.transform.SetParent(cellObject.transform, false);
+                growthResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.015f);
+
+                var growthResourceRenderer = growthResourceObject.AddComponent<SpriteRenderer>();
+                growthResourceRenderer.sprite = _growthResourceSprite;
+                growthResourceRenderer.color = new Color(1f, 1f, 1f, 0f);
+                growthResourceRenderer.sortingOrder = 1;
+                growthResourceObject.transform.localScale = Vector3.one * (CellSize * 0.54f);
+
                 var attackResourceObject = new GameObject("Attack Resource");
                 attackResourceObject.transform.SetParent(cellObject.transform, false);
                 attackResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.02f);
@@ -95,6 +109,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                     Owner = PaperFaction.Neutral,
                     RootTransform = cellObject.transform,
                     Renderer = renderer,
+                    GrowthResourceRenderer = growthResourceRenderer,
                     AttackResourceRenderer = attackResourceRenderer
                 };
             }
@@ -1012,6 +1027,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
                 : new Color(0.96f, 0.18f, 0.16f, 0f);
         }
+
+        if (cellData.GrowthResourceRenderer != null)
+        {
+            cellData.GrowthResourceRenderer.color = cellData.HasResource && !cellData.IsBlocked
+                ? new Color(1f, 1f, 1f, 1f)
+                : new Color(1f, 1f, 1f, 0f);
+        }
     }
 
     private void PlayResourceDisappearEffect(Vector2Int cell, bool isAttackResource)
@@ -1019,13 +1041,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         var effectRenderer = GetPooledEffectRenderer();
         effectRenderer.gameObject.SetActive(true);
         effectRenderer.transform.position = GetWorldPosition(cell) + new Vector3(0f, 0f, -0.03f);
-        effectRenderer.sprite = isAttackResource ? _circleSprite : _sprite;
-        effectRenderer.drawMode = isAttackResource ? SpriteDrawMode.Simple : SpriteDrawMode.Sliced;
-        effectRenderer.size = isAttackResource ? Vector2.one : Vector2.one * (CellSize * 0.95f);
-        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : 1f);
+        effectRenderer.sprite = isAttackResource ? _circleSprite : _growthResourceSprite;
+        effectRenderer.drawMode = SpriteDrawMode.Simple;
+        effectRenderer.size = Vector2.one;
+        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : CellSize * 0.54f);
         effectRenderer.color = isAttackResource
             ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
-            : new Color(0.45f, 0.95f, 0.35f, 1f);
+            : new Color(1f, 1f, 1f, 1f);
 
         StartCoroutine(AnimateResourceDisappear(effectRenderer, isAttackResource));
     }
@@ -1081,7 +1103,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         if (hasResource && faction == PaperFaction.Neutral)
         {
-            return new Color(0.45f, 0.95f, 0.35f, 1f);
+            return new Color(0.12f, 0.14f, 0.17f, 1f);
         }
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
@@ -1116,6 +1138,32 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             new Rect(0f, 0f, 1f, 1f),
             new Vector2(0.5f, 0.5f),
             1f,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
+    private Sprite LoadGrowthResourceSprite()
+    {
+        var assetPath = Path.Combine(Application.dataPath, "Art", "CrystalResource.png");
+        if (!File.Exists(assetPath))
+        {
+            return _sprite;
+        }
+
+        var bytes = File.ReadAllBytes(assetPath);
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        if (!texture.LoadImage(bytes))
+        {
+            return _sprite;
+        }
+
+        texture.filterMode = FilterMode.Bilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, texture.width, texture.height),
+            new Vector2(0.5f, 0.5f),
+            texture.width,
             0u,
             SpriteMeshType.FullRect);
     }
