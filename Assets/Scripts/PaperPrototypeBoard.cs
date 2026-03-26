@@ -6,6 +6,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private const int LevelOne = 1;
     private const int LevelTwo = 2;
     private const int LevelThree = 3;
+    private const int LevelFour = 4;
 
     public struct FrontierSegment
     {
@@ -542,6 +543,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 SeedTerritory(PaperFaction.EnemyThree, new RectInt(Width - 7, 2, 5, 5));
                 CreateCenterCrossBlock(11, 3);
                 break;
+            case LevelFour:
+                SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
+                SeedTerritory(PaperFaction.Enemy, new RectInt(Width - 7, 11, 5, 5));
+                SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 3, 5, 5));
+                SeedTerritory(PaperFaction.EnemyThree, new RectInt((Width / 2) - 2, Height - 7, 5, 5));
+                CreateLevelFourWalls();
+                break;
             case LevelOne:
             default:
                 SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
@@ -860,6 +868,28 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         for (var x = centerX - halfSpan; x <= centerX + halfSpan; x++)
         {
             for (var y = centerY - halfThickness; y <= centerY + halfThickness; y++)
+            {
+                SetBlockedCell(new Vector2Int(x, y));
+            }
+        }
+    }
+
+    private void CreateLevelFourWalls()
+    {
+        SetBlockedRect(new RectInt(8, 2, 2, 5));
+        SetBlockedRect(new RectInt(8, 11, 2, 5));
+        SetBlockedRect(new RectInt(18, 4, 2, 5));
+        SetBlockedRect(new RectInt(18, 12, 2, 4));
+        SetBlockedRect(new RectInt(11, 8, 6, 2));
+        SetBlockedRect(new RectInt(17, 8, 5, 2));
+        SetBlockedRect(new RectInt(12, 13, 5, 2));
+    }
+
+    private void SetBlockedRect(RectInt rect)
+    {
+        for (var x = rect.xMin; x < rect.xMax; x++)
+        {
+            for (var y = rect.yMin; y < rect.yMax; y++)
             {
                 SetBlockedCell(new Vector2Int(x, y));
             }
