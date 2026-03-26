@@ -377,33 +377,34 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void CreateTerritoryPercentLabels()
     {
-        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.35f, 1f, 1f, 1f));
-        CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f));
-        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f));
-        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f));
+        var hudIndex = 0;
+        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.35f, 1f, 1f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f), hudIndex++);
     }
 
-    private void CreateTerritoryPercentLabelIfActive(PaperFaction faction, string objectName, Color color)
+    private void CreateTerritoryPercentLabelIfActive(PaperFaction faction, string objectName, Color color, int hudIndex)
     {
         if (!_board.IsFactionActive(faction))
         {
             return;
         }
 
-        CreateTerritoryPercentLabel(faction, objectName, color);
+        CreateTerritoryPercentLabel(faction, objectName, color, hudIndex);
     }
 
-    private void CreateTerritoryPercentLabel(PaperFaction faction, string objectName, Color color)
+    private void CreateTerritoryPercentLabel(PaperFaction faction, string objectName, Color color, int hudIndex)
     {
         var textObject = new GameObject(objectName);
         textObject.transform.SetParent(transform, false);
-        textObject.transform.position = _board.GetWorldPosition(_board.GetSpawnCell(faction)) + new Vector3(0f, 1.4f, -0.5f);
+        textObject.transform.position = new Vector3(-6.8f, 4.8f - (hudIndex * 0.72f), -1f);
 
         var text = textObject.AddComponent<TextMesh>();
         text.fontSize = 34;
         text.characterSize = 0.08f;
-        text.anchor = TextAnchor.MiddleCenter;
-        text.alignment = TextAlignment.Center;
+        text.anchor = TextAnchor.UpperLeft;
+        text.alignment = TextAlignment.Left;
         text.color = color;
         _territoryPercentLabels[faction] = text;
     }
@@ -451,7 +452,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             var ownedCells = _board.CountOwnedCells(faction);
             var percent = Mathf.RoundToInt((ownedCells / (float)totalCells) * 100f);
             label.gameObject.SetActive(true);
-            label.text = percent + "%";
+            label.text = GetFactionHudLabel(faction) + ": " + percent + "%";
         }
     }
 
@@ -1006,6 +1007,23 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 return "B";
             case PaperFaction.EnemyThree:
                 return "C";
+            default:
+                return "?";
+        }
+    }
+
+    private static string GetFactionHudLabel(PaperFaction faction)
+    {
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return "Player";
+            case PaperFaction.Enemy:
+                return "Bot A";
+            case PaperFaction.EnemyTwo:
+                return "Bot B";
+            case PaperFaction.EnemyThree:
+                return "Bot C";
             default:
                 return "?";
         }
