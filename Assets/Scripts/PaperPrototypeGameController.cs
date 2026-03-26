@@ -630,8 +630,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         switch (aiState.Phase)
         {
             case EnemyAiPhase.ExitTerritory:
-                aiState.Phase = EnemyAiPhase.SweepArc;
-                aiState.TargetCell = aiState.ArcCell;
+                if (enemy.TrailLength > 0 || IsNearCell(enemy.CurrentCell, aiState.ExitCell, 1))
+                {
+                    aiState.Phase = EnemyAiPhase.SweepArc;
+                    aiState.TargetCell = aiState.ArcCell;
+                }
                 break;
             case EnemyAiPhase.SweepArc:
                 if (IsNearCell(enemy.CurrentCell, aiState.ArcCell, 1)
@@ -686,17 +689,18 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             exitCell = enemy.SpawnCell;
         }
 
-        aiState.Phase = EnemyAiPhase.ExitTerritory;
-        aiState.ExitCell = exitCell;
-        aiState.ReturnCell = exitCell;
-        aiState.ResourceCell = resourceCell;
-        aiState.ArcCell = FindEnemyArcCell(enemy, exitCell, resourceCell, aiState.Style);
-        aiState.TargetCell = exitCell;
-        if (_board.TryGetAdjacentOpenCellToward(exitCell, enemy.Faction, resourceCell, out var outsideExitCell))
+        var outsideExitCell = exitCell;
+        if (_board.TryGetAdjacentOpenCellToward(exitCell, enemy.Faction, resourceCell, out var adjacentOpenCell))
         {
-            aiState.TargetCell = outsideExitCell;
+            outsideExitCell = adjacentOpenCell;
         }
 
+        aiState.Phase = EnemyAiPhase.ExitTerritory;
+        aiState.ExitCell = outsideExitCell;
+        aiState.ReturnCell = exitCell;
+        aiState.ResourceCell = resourceCell;
+        aiState.ArcCell = FindEnemyArcCell(enemy, outsideExitCell, resourceCell, aiState.Style);
+        aiState.TargetCell = outsideExitCell;
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
     }
