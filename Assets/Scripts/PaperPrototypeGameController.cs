@@ -9,6 +9,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private enum EnemyAiPhase
     {
         ExitTerritory,
+        SweepArc,
         SeekResource,
         ReturnHome
     }
@@ -27,6 +28,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
         public Vector2Int ExitCell;
+        public Vector2Int ArcCell;
         public Vector2Int ReturnCell;
         public Vector2Int ResourceCell;
         public Vector3 LastWorldPosition;
@@ -59,6 +61,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float EnemyStuckReplanDelay = 0.55f;
     private const float EnemyTrailAvoidanceRadius = 2.1f;
     private const float EnemyTrailAvoidanceWeight = 1.35f;
+    private const float EnemyArcRadius = 3.5f;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -322,6 +325,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
             ExitCell = enemy.SpawnCell,
+            ArcCell = enemy.SpawnCell,
             ReturnCell = enemy.SpawnCell,
             ResourceCell = enemy.SpawnCell
         });
@@ -626,8 +630,15 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         switch (aiState.Phase)
         {
             case EnemyAiPhase.ExitTerritory:
-                aiState.Phase = EnemyAiPhase.SeekResource;
-                aiState.TargetCell = aiState.ResourceCell;
+                aiState.Phase = EnemyAiPhase.SweepArc;
+                aiState.TargetCell = aiState.ArcCell;
+                break;
+            case EnemyAiPhase.SweepArc:
+                if (enemy.CurrentCell == aiState.ArcCell)
+                {
+                    aiState.Phase = EnemyAiPhase.SeekResource;
+                    aiState.TargetCell = aiState.ResourceCell;
+                }
                 break;
             case EnemyAiPhase.SeekResource:
                 if (enemy.CurrentCell == aiState.ResourceCell
@@ -678,6 +689,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.ExitCell = exitCell;
         aiState.ReturnCell = exitCell;
         aiState.ResourceCell = resourceCell;
+        aiState.ArcCell = FindEnemyArcCell(enemy, exitCell, resourceCell, aiState.Style);
         aiState.TargetCell = exitCell;
         if (_board.TryGetAdjacentOpenCellToward(exitCell, enemy.Faction, resourceCell, out var outsideExitCell))
         {
@@ -686,6 +698,55 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.StuckTimer = 0f;
+    }
+
+    private Vector2Int FindEnemyArcCell(PaperPrototypeActor enemy, Vector2Int exitCell, Vector2Int resourceCell, EnemyAiStyle style)
+    {
+        var travel = resourceCell - exitCell;
+        if (travel == Vector2Int.zero)
+        {
+            return resourceCell;
+        }
+
+        var travelVector = new Vector2(travel.x, travel.y).normalized;
+        var perpendicular = style == EnemyAiStyle.Cautious || style == EnemyAiStyle.Opportunist
+            ? new Vector2(-travelVector.y, travelVector.x)
+            : new Vector2(travelVector.y, -travelVector.x);
+
+        var center = (Vector2)exitCell + travelVector * 1.2f + perpendicular * EnemyArcRadius;
+        var preferred = new Vector2Int(Mathf.RoundToInt(center.x), Mathf.RoundToInt(center.y));
+        var bestCell = resourceCell;
+        var foundCell = false;
+        var bestScore = float.MaxValue;
+
+        for (var x = Mathf.Max(0, preferred.x - 3); x <= Mathf.Min(_board.Width - 1, preferred.x + 3); x++)
+        {
+            for (var y = Mathf.Max(0, preferred.y - 3); y <= Mathf.Min(_board.Height - 1, preferred.y + 3); y++)
+            {
+                var candidate = new Vector2Int(x, y);
+                if (_board.IsBlocked(candidate) || _board.GetOwner(candidate) == enemy.Faction)
+                {
+                    continue;
+                }
+
+                var score =
+                    Mathf.Abs(candidate.x - preferred.x) +
+                    Mathf.Abs(candidate.y - preferred.y) +
+                    Mathf.Abs(candidate.x - resourceCell.x) * 0.2f +
+                    Mathf.Abs(candidate.y - resourceCell.y) * 0.2f;
+
+                if (foundCell && score >= bestScore)
+                {
+                    continue;
+                }
+
+                foundCell = true;
+                bestScore = score;
+                bestCell = candidate;
+            }
+        }
+
+        return foundCell ? bestCell : resourceCell;
     }
 
     private static int GetPreferredTrailLength(EnemyAiStyle style)
