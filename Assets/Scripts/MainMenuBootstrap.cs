@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -6,6 +7,14 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-1000)]
 public sealed class MainMenuBootstrap : MonoBehaviour
 {
+    private sealed class LevelNodeView
+    {
+        public RectTransform Rect;
+        public Image FillImage;
+        public Image OutlineImage;
+        public Text Label;
+    }
+
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
     private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
@@ -21,6 +30,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
+    private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
     private RectTransform _startButtonRect;
     private Text _selectionText;
     private int _selectedLevel = 1;
@@ -215,6 +225,14 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var label = CreateText("Label", nodeObject.transform, Vector2.zero, rect.sizeDelta, 34, levelNumber.ToString());
         label.alignment = TextAnchor.MiddleCenter;
         label.color = Color.white;
+
+        _levelNodeViews[levelNumber] = new LevelNodeView
+        {
+            Rect = rect,
+            FillImage = image,
+            OutlineImage = outlineImage,
+            Label = label
+        };
     }
 
     private void CreateStartButton(Transform parent)
@@ -253,6 +271,41 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         if (_selectionText != null)
         {
             _selectionText.text = "Selected Level " + _selectedLevel;
+        }
+
+        foreach (var entry in _levelNodeViews)
+        {
+            var isSelected = entry.Key == _selectedLevel;
+            var nodeView = entry.Value;
+            if (nodeView == null)
+            {
+                continue;
+            }
+
+            if (nodeView.Rect != null)
+            {
+                nodeView.Rect.localScale = isSelected ? Vector3.one * 1.12f : Vector3.one;
+            }
+
+            if (nodeView.FillImage != null)
+            {
+                nodeView.FillImage.color = isSelected
+                    ? Color.Lerp(GetNodeColor(entry.Key), Color.white, 0.28f)
+                    : GetNodeColor(entry.Key);
+            }
+
+            if (nodeView.OutlineImage != null)
+            {
+                nodeView.OutlineImage.color = isSelected
+                    ? new Color(1f, 0.95f, 0.6f, 0.9f)
+                    : new Color(1f, 1f, 1f, 0.12f);
+            }
+
+            if (nodeView.Label != null)
+            {
+                nodeView.Label.fontSize = isSelected ? 40 : 34;
+                nodeView.Label.color = isSelected ? new Color(0.14f, 0.16f, 0.2f, 1f) : Color.white;
+            }
         }
     }
 
