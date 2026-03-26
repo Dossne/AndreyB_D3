@@ -23,8 +23,10 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public bool IsBlocked;
         public bool HasResource;
         public bool HasAttackResource;
+        public Transform RootTransform;
         public SpriteRenderer Renderer;
         public SpriteRenderer AttackResourceRenderer;
+        public Coroutine OwnershipAnimation;
     }
 
     private const int InitialResourceCount = 96;
@@ -44,6 +46,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
     private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
     private float _resourceRespawnTimer;
+    private bool _animateOwnershipChanges;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -89,6 +92,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 _cells[x, y] = new CellData
                 {
                     Owner = PaperFaction.Neutral,
+                    RootTransform = cellObject.transform,
                     Renderer = renderer,
                     AttackResourceRenderer = attackResourceRenderer
                 };
@@ -98,6 +102,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         ConfigureLevel(levelIndex);
         SpawnInitialResources();
         RefreshAll();
+        _animateOwnershipChanges = true;
     }
 
     private void Update()
@@ -134,11 +139,64 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             return;
         }
 
-        _cells[cell.x, cell.y].Owner = faction;
-        _cells[cell.x, cell.y].HasResource = false;
-        _cells[cell.x, cell.y].HasAttackResource = false;
+        var cellData = _cells[cell.x, cell.y];
+        var previousOwner = cellData.Owner;
+
+        cellData.Owner = faction;
+        cellData.HasResource = false;
+        cellData.HasAttackResource = false;
 
         RefreshCell(cell);
+
+        if (_animateOwnershipChanges && previousOwner != faction)
+        {
+            PlayOwnershipAnimation(cell, faction);
+        }
+    }
+
+    private void PlayOwnershipAnimation(Vector2Int cell, PaperFaction faction)
+    {
+        var cellData = _cells[cell.x, cell.y];
+        if (cellData.OwnershipAnimation != null)
+        {
+            StopCoroutine(cellData.OwnershipAnimation);
+        }
+
+        cellData.OwnershipAnimation = StartCoroutine(AnimateOwnershipChange(cellData, GetColor(faction)));
+    }
+
+    private System.Collections.IEnumerator AnimateOwnershipChange(CellData cellData, Color targetColor)
+    {
+        var rootTransform = cellData.RootTransform;
+        var renderer = cellData.Renderer;
+        var startColor = Color.Lerp(targetColor, Color.white, 0.45f);
+        const float duration = 0.2f;
+
+        rootTransform.localScale = Vector3.one * 0.68f;
+        renderer.color = startColor;
+
+        var elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            var progress = Mathf.Clamp01(elapsed / duration);
+            var eased = 1f - Mathf.Pow(1f - progress, 3f);
+            var scale = Mathf.Lerp(0.68f, 1.08f, eased);
+
+            if (progress > 0.72f)
+            {
+                var settleProgress = (progress - 0.72f) / 0.28f;
+                scale = Mathf.Lerp(1.08f, 1f, settleProgress);
+            }
+
+            rootTransform.localScale = Vector3.one * scale;
+            renderer.color = Color.Lerp(startColor, targetColor, progress);
+            yield return null;
+        }
+
+        rootTransform.localScale = Vector3.one;
+        renderer.color = targetColor;
+        cellData.OwnershipAnimation = null;
     }
 
     public bool TryRemoveFrontierCell(PaperFaction losingFaction, PaperFaction winningFaction)
