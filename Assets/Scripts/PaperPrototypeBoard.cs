@@ -57,8 +57,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         _activeFactions.Clear();
         _spawnCells.Clear();
 
-        CreateBoardBackdrop();
-
         for (var x = 0; x < Width; x++)
         {
             for (var y = 0; y < Height; y++)
@@ -70,7 +68,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 var renderer = cellObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = _sprite;
                 renderer.drawMode = SpriteDrawMode.Sliced;
-                renderer.size = Vector2.one * (CellSize * 0.9f);
+                renderer.size = Vector2.one * (CellSize * 0.95f);
                 renderer.sortingOrder = 0;
 
                 _cells[x, y] = new CellData
@@ -844,27 +842,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         RefreshCell(cell);
     }
 
-    private void CreateBoardBackdrop()
-    {
-        CreateBackdropLayer("Board Shadow", new Vector3(0.16f, -0.16f, 0f), new Vector2(Width * CellSize + 1.8f, Height * CellSize + 1.8f), new Color(0.01f, 0.03f, 0.05f, 0.6f), -4);
-        CreateBackdropLayer("Board Plate", Vector3.zero, new Vector2(Width * CellSize + 1.25f, Height * CellSize + 1.25f), new Color(0.08f, 0.11f, 0.15f, 1f), -3);
-        CreateBackdropLayer("Board Glow", Vector3.zero, new Vector2(Width * CellSize + 0.6f, Height * CellSize + 0.6f), new Color(0.15f, 0.2f, 0.16f, 0.28f), -2);
-    }
-
-    private void CreateBackdropLayer(string objectName, Vector3 localOffset, Vector2 size, Color color, int sortingOrder)
-    {
-        var layerObject = new GameObject(objectName);
-        layerObject.transform.SetParent(transform, false);
-        layerObject.transform.localPosition = localOffset;
-
-        var renderer = layerObject.AddComponent<SpriteRenderer>();
-        renderer.sprite = _sprite;
-        renderer.drawMode = SpriteDrawMode.Sliced;
-        renderer.size = size;
-        renderer.color = color;
-        renderer.sortingOrder = sortingOrder;
-    }
-
     private void RefreshAll()
     {
         for (var x = 0; x < Width; x++)
@@ -878,54 +855,43 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RefreshCell(Vector2Int cell)
     {
-        var color = GetColor(
+        _cells[cell.x, cell.y].Renderer.color = GetColor(
             _cells[cell.x, cell.y].Owner,
             _cells[cell.x, cell.y].IsBlocked,
             _cells[cell.x, cell.y].HasResource,
             _cells[cell.x, cell.y].HasAttackResource);
-        _cells[cell.x, cell.y].Renderer.color = ApplyCellVariation(cell, color);
     }
 
     private static Color GetColor(PaperFaction faction, bool isBlocked, bool hasResource, bool hasAttackResource)
     {
         if (isBlocked)
         {
-            return new Color(0.31f, 0.33f, 0.37f, 1f);
+            return new Color(0.28f, 0.3f, 0.34f, 1f);
         }
 
         if (hasResource && faction == PaperFaction.Neutral)
         {
-            return new Color(0.62f, 0.94f, 0.42f, 1f);
+            return new Color(0.45f, 0.95f, 0.35f, 1f);
         }
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
         {
-            return new Color(1f, 0.36f, 0.32f, 1f);
+            return new Color(1f, 0.24f, 0.24f, 1f);
         }
 
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.34f, 0.84f, 0.93f, 1f);
+                return new Color(0.25f, 0.8f, 0.95f, 1f);
             case PaperFaction.Enemy:
-                return new Color(0.96f, 0.53f, 0.24f, 1f);
+                return new Color(0.98f, 0.45f, 0.2f, 1f);
             case PaperFaction.EnemyTwo:
-                return new Color(0.92f, 0.35f, 0.66f, 1f);
+                return new Color(0.95f, 0.28f, 0.62f, 1f);
             case PaperFaction.EnemyThree:
-                return new Color(0.95f, 0.82f, 0.34f, 1f);
+                return new Color(0.98f, 0.9f, 0.3f, 1f);
             default:
-                return new Color(0.15f, 0.17f, 0.2f, 1f);
+                return new Color(0.12f, 0.14f, 0.17f, 1f);
         }
-    }
-
-    private static Color ApplyCellVariation(Vector2Int cell, Color color)
-    {
-        var tint = ((cell.x + cell.y) & 1) == 0 ? 0.04f : -0.025f;
-        return new Color(
-            Mathf.Clamp01(color.r + tint),
-            Mathf.Clamp01(color.g + tint),
-            Mathf.Clamp01(color.b + tint),
-            color.a);
     }
 
     private static Sprite CreateSprite()

@@ -373,7 +373,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         overlayRect.offsetMax = Vector2.zero;
 
         var overlayImage = _pauseOverlay.AddComponent<Image>();
-        overlayImage.color = new Color(0.02f, 0.06f, 0.08f, 0.78f);
+        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
 
         var title = CreateOverlayText("Pause Title", _pauseOverlay.transform, new Vector2(0f, 120f), new Vector2(640f, 120f), 56, "Pause");
         title.color = Color.white;
@@ -393,7 +393,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         buttonRect.anchoredPosition = anchoredPosition;
 
         var buttonImage = buttonObject.AddComponent<Image>();
-        buttonImage.color = new Color(0.2f, 0.65f, 0.42f, 1f);
+        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
 
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
@@ -433,7 +433,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.characterSize = 0.08f;
         _status.anchor = TextAnchor.MiddleCenter;
         _status.alignment = TextAlignment.Center;
-        _status.color = new Color(0.92f, 0.95f, 0.98f, 1f);
+        _status.color = Color.white;
     }
 
     private void CreateResourceCounter()
@@ -447,7 +447,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _resourceCounter.characterSize = 0.08f;
         _resourceCounter.anchor = TextAnchor.UpperLeft;
         _resourceCounter.alignment = TextAlignment.Left;
-        _resourceCounter.color = new Color(0.84f, 0.94f, 0.9f, 1f);
+        _resourceCounter.color = new Color(0.45f, 0.95f, 0.35f, 1f);
     }
 
     private void CreateTerritoryPercentLabels()
@@ -719,7 +719,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         overlayRect.offsetMax = Vector2.zero;
 
         var overlayImage = _victoryOverlay.AddComponent<Image>();
-        overlayImage.color = new Color(0.02f, 0.06f, 0.08f, 0.78f);
+        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
 
         var title = CreateOverlayText("Victory Title", _victoryOverlay.transform, new Vector2(0f, 90f), new Vector2(640f, 120f), 56, "Победа!");
         title.color = Color.white;
@@ -732,7 +732,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         buttonRect.anchoredPosition = new Vector2(0f, -20f);
 
         var buttonImage = buttonObject.AddComponent<Image>();
-        buttonImage.color = new Color(0.2f, 0.65f, 0.42f, 1f);
+        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
 
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
@@ -1009,8 +1009,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             renderer.material = new Material(Shader.Find("Sprites/Default"));
             renderer.textureMode = LineTextureMode.Stretch;
             renderer.alignment = LineAlignment.TransformZ;
-            renderer.startWidth = _board.CellSize * 0.16f;
-            renderer.endWidth = _board.CellSize * 0.16f;
+            renderer.startWidth = _board.CellSize * 0.12f;
+            renderer.endWidth = _board.CellSize * 0.12f;
             renderer.numCapVertices = 4;
             renderer.sortingOrder = 18;
             renderer.positionCount = 2;
@@ -1023,10 +1023,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         if (firstFaction == PaperFaction.Player || secondFaction == PaperFaction.Player)
         {
-            return new Color(1f, 0.92f, 0.54f, 1f);
+            return new Color(1f, 0.95f, 0.35f, 1f);
         }
 
-        return new Color(0.98f, 0.64f, 0.32f, 1f);
+        return new Color(1f, 0.55f, 0.25f, 1f);
     }
 
     private void UpdateEliminations()

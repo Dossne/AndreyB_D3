@@ -40,14 +40,13 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         CurrentCell = spawnCell;
         _moveDirection = GetDefaultDirection(faction);
         _sprite = CreateSprite();
-        CreateShadow(board);
 
         var renderer = gameObject.AddComponent<SpriteRenderer>();
         renderer.sprite = _sprite;
         renderer.color = color;
         renderer.sortingOrder = 20;
         transform.position = board.GetWorldPosition(spawnCell) + new Vector3(0f, 0f, -0.1f);
-        transform.localScale = Vector3.one * (board.CellSize * 0.68f);
+        transform.localScale = Vector3.one * (board.CellSize * 0.7f);
 
         CreateTrailRenderer(color);
         UpdateVisualRotation(true);
@@ -178,12 +177,12 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailRenderer.material = new Material(Shader.Find("Sprites/Default"));
         _trailRenderer.textureMode = LineTextureMode.Stretch;
         _trailRenderer.alignment = LineAlignment.TransformZ;
-        _trailRenderer.startWidth = _board.CellSize * 0.22f;
-        _trailRenderer.endWidth = _board.CellSize * 0.22f;
+        _trailRenderer.startWidth = _board.CellSize * 0.26f;
+        _trailRenderer.endWidth = _board.CellSize * 0.26f;
         _trailRenderer.numCapVertices = 6;
         _trailRenderer.numCornerVertices = 6;
-        _trailRenderer.startColor = Color.Lerp(color, Color.white, 0.08f);
-        _trailRenderer.endColor = Color.Lerp(color, Color.black, 0.12f);
+        _trailRenderer.startColor = color;
+        _trailRenderer.endColor = color;
         _trailRenderer.sortingOrder = 12;
         _trailRenderer.positionCount = 0;
         _trailRenderer.enabled = false;
@@ -237,53 +236,16 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     private static Sprite CreateSprite()
     {
-        const int size = 96;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        texture.wrapMode = TextureWrapMode.Clamp;
-        texture.filterMode = FilterMode.Bilinear;
-
-        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
-        var outerRadius = size * 0.44f;
-        var innerRadius = size * 0.3f;
-        var clear = new Color(1f, 1f, 1f, 0f);
-
-        for (var y = 0; y < size; y++)
-        {
-            for (var x = 0; x < size; x++)
-            {
-                var distance = Vector2.Distance(new Vector2(x, y), center);
-                if (distance > outerRadius)
-                {
-                    texture.SetPixel(x, y, clear);
-                    continue;
-                }
-
-                var color = distance > innerRadius ? new Color(1f, 1f, 1f, 0.92f) : Color.white;
-                texture.SetPixel(x, y, color);
-            }
-        }
-
+        var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.SetPixel(0, 0, Color.white);
         texture.Apply();
         return Sprite.Create(
             texture,
-            new Rect(0f, 0f, size, size),
+            new Rect(0f, 0f, 1f, 1f),
             new Vector2(0.5f, 0.5f),
-            size,
+            1f,
             0u,
             SpriteMeshType.FullRect);
-    }
-
-    private void CreateShadow(PaperPrototypeBoard board)
-    {
-        var shadowObject = new GameObject(Faction + "_Shadow");
-        shadowObject.transform.SetParent(transform, false);
-        shadowObject.transform.localPosition = new Vector3(0.08f, -0.08f, 0.05f);
-
-        var shadowRenderer = shadowObject.AddComponent<SpriteRenderer>();
-        shadowRenderer.sprite = _sprite;
-        shadowRenderer.color = new Color(0.01f, 0.02f, 0.05f, 0.35f);
-        shadowRenderer.sortingOrder = 19;
-        shadowObject.transform.localScale = Vector3.one * 1.08f;
     }
 
     public void AddResource()
