@@ -634,14 +634,15 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 aiState.TargetCell = aiState.ArcCell;
                 break;
             case EnemyAiPhase.SweepArc:
-                if (enemy.CurrentCell == aiState.ArcCell)
+                if (IsNearCell(enemy.CurrentCell, aiState.ArcCell, 1)
+                    || enemy.TrailLength >= Mathf.Max(2, GetPreferredTrailLength(aiState.Style) / 2))
                 {
                     aiState.Phase = EnemyAiPhase.SeekResource;
                     aiState.TargetCell = aiState.ResourceCell;
                 }
                 break;
             case EnemyAiPhase.SeekResource:
-                if (enemy.CurrentCell == aiState.ResourceCell
+                if (IsNearCell(enemy.CurrentCell, aiState.ResourceCell, 1)
                     || enemy.TrailLength >= GetPreferredTrailLength(aiState.Style))
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
@@ -747,6 +748,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         return foundCell ? bestCell : resourceCell;
+    }
+
+    private static bool IsNearCell(Vector2Int currentCell, Vector2Int targetCell, int tolerance)
+    {
+        return Mathf.Abs(currentCell.x - targetCell.x) <= tolerance
+            && Mathf.Abs(currentCell.y - targetCell.y) <= tolerance;
     }
 
     private static int GetPreferredTrailLength(EnemyAiStyle style)
