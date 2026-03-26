@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,7 +22,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public bool IsBlocked;
         public bool HasResource;
         public bool HasAttackResource;
-        public SpriteRenderer Renderer;
+        public SpriteRenderer BackgroundRenderer;
+        public SpriteRenderer OverlayRenderer;
     }
 
     private const int InitialResourceCount = 96;
@@ -35,7 +37,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     };
 
     private CellData[,] _cells;
-    private Sprite _sprite;
+    private Sprite _backgroundSprite;
+    private Sprite _overlaySprite;
     private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
     private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
     private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
@@ -53,7 +56,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         CellSize = cellSize;
         LevelIndex = levelIndex;
         _cells = new CellData[Width, Height];
-        _sprite = CreateSprite();
+        _backgroundSprite = CreateBackgroundSprite();
+        _overlaySprite = CreateOverlaySprite();
         _activeFactions.Clear();
         _spawnCells.Clear();
 
@@ -65,16 +69,26 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 cellObject.transform.SetParent(transform, false);
                 cellObject.transform.position = GetWorldPosition(new Vector2Int(x, y));
 
-                var renderer = cellObject.AddComponent<SpriteRenderer>();
-                renderer.sprite = _sprite;
-                renderer.drawMode = SpriteDrawMode.Sliced;
-                renderer.size = Vector2.one * (CellSize * 0.95f);
-                renderer.sortingOrder = 0;
+                var backgroundRenderer = cellObject.AddComponent<SpriteRenderer>();
+                backgroundRenderer.sprite = _backgroundSprite;
+                backgroundRenderer.drawMode = SpriteDrawMode.Sliced;
+                backgroundRenderer.size = Vector2.one * (CellSize * 0.96f);
+                backgroundRenderer.sortingOrder = 0;
+
+                var overlayObject = new GameObject("Overlay");
+                overlayObject.transform.SetParent(cellObject.transform, false);
+
+                var overlayRenderer = overlayObject.AddComponent<SpriteRenderer>();
+                overlayRenderer.sprite = _overlaySprite;
+                overlayRenderer.drawMode = SpriteDrawMode.Sliced;
+                overlayRenderer.size = Vector2.one * (CellSize * 0.95f);
+                overlayRenderer.sortingOrder = 1;
 
                 _cells[x, y] = new CellData
                 {
                     Owner = PaperFaction.Neutral,
-                    Renderer = renderer
+                    BackgroundRenderer = backgroundRenderer,
+                    OverlayRenderer = overlayRenderer
                 };
             }
         }
@@ -855,7 +869,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RefreshCell(Vector2Int cell)
     {
-        _cells[cell.x, cell.y].Renderer.color = GetColor(
+        _cells[cell.x, cell.y].OverlayRenderer.color = GetColor(
             _cells[cell.x, cell.y].Owner,
             _cells[cell.x, cell.y].IsBlocked,
             _cells[cell.x, cell.y].HasResource,
@@ -866,35 +880,60 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         if (isBlocked)
         {
-            return new Color(0.28f, 0.3f, 0.34f, 1f);
+            return new Color(0.16f, 0.18f, 0.22f, 0.8f);
         }
 
         if (hasResource && faction == PaperFaction.Neutral)
         {
-            return new Color(0.45f, 0.95f, 0.35f, 1f);
+            return new Color(0.32f, 0.88f, 0.18f, 0.45f);
         }
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
         {
-            return new Color(1f, 0.24f, 0.24f, 1f);
+            return new Color(0.96f, 0.2f, 0.18f, 0.72f);
         }
 
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.25f, 0.8f, 0.95f, 1f);
+                return new Color(0.18f, 0.58f, 0.8f, 0.58f);
             case PaperFaction.Enemy:
-                return new Color(0.98f, 0.45f, 0.2f, 1f);
+                return new Color(0.95f, 0.44f, 0.18f, 0.58f);
             case PaperFaction.EnemyTwo:
-                return new Color(0.95f, 0.28f, 0.62f, 1f);
+                return new Color(0.9f, 0.22f, 0.56f, 0.58f);
             case PaperFaction.EnemyThree:
-                return new Color(0.98f, 0.9f, 0.3f, 1f);
+                return new Color(0.9f, 0.78f, 0.18f, 0.58f);
             default:
-                return new Color(0.12f, 0.14f, 0.17f, 1f);
+                return new Color(0f, 0f, 0f, 0.02f);
         }
     }
 
-    private static Sprite CreateSprite()
+    private Sprite CreateBackgroundSprite()
+    {
+        var spritePath = Path.Combine(Application.dataPath, "Art", "GrassTable.png");
+        if (!File.Exists(spritePath))
+        {
+            return CreateOverlaySprite();
+        }
+
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+        if (!texture.LoadImage(File.ReadAllBytes(spritePath)))
+        {
+            return CreateOverlaySprite();
+        }
+
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, texture.width, texture.height),
+            new Vector2(0.5f, 0.5f),
+            texture.width,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateOverlaySprite()
     {
         var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
         texture.SetPixel(0, 0, Color.white);
