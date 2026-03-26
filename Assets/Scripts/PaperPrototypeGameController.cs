@@ -35,6 +35,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     }
 
     private const float InputDeadZone = 0.2f;
+    private const float PointerDeltaThreshold = 4f;
     private const int GrowthCost = 1;
     private const float WinCoverageTarget = 0.5f;
     private const float FrontierAttackDrainPerSecond = 1f;
@@ -147,6 +148,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
+        if (TryGetPointerDragDirection(out direction))
+        {
+            _player.SetMoveDirection(direction);
+            return;
+        }
+
         direction = new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
         if (direction.magnitude >= InputDeadZone)
         {
@@ -179,6 +186,55 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             _player.SetMoveDirection(direction.normalized);
         }
+    }
+
+    private bool TryGetPointerDragDirection(out Vector2 direction)
+    {
+        direction = Vector2.zero;
+
+        if (Input.touchCount > 0)
+        {
+            for (var i = 0; i < Input.touchCount; i++)
+            {
+                var touch = Input.GetTouch(i);
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                {
+                    continue;
+                }
+
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId))
+                {
+                    continue;
+                }
+
+                if (touch.deltaPosition.sqrMagnitude < PointerDeltaThreshold * PointerDeltaThreshold)
+                {
+                    continue;
+                }
+
+                direction = touch.deltaPosition.normalized;
+                return true;
+            }
+        }
+
+        if (!Input.GetMouseButton(0))
+        {
+            return false;
+        }
+
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+        {
+            return false;
+        }
+
+        direction = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            return false;
+        }
+
+        direction = direction.normalized;
+        return true;
     }
 
     private void UpdateEnemyDirections()
