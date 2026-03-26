@@ -314,11 +314,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         _resourceCounter.text =
-            "You: " + _player.CollectedResources + " | ATK " + _player.AttackResources +
-            "   Bot A: " + GetEnemyResourceLine(0) +
-            "   Bot B: " + GetEnemyResourceLine(1) +
-            "   Bot C: " + GetEnemyResourceLine(2) +
-            "   Growth " + _player.StoredGrowthResources + "/" + GrowthCost;
+            "You: " + _board.CountOwnedCells(PaperFaction.Player) + " | ATK " + _player.AttackResources +
+            "   Bot A: " + GetEnemyTerritoryLine(0) +
+            "   Bot B: " + GetEnemyTerritoryLine(1) +
+            "   Bot C: " + GetEnemyTerritoryLine(2);
     }
 
     private void Kill(PaperPrototypeActor actor)
@@ -707,11 +706,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
-    private string GetEnemyResourceLine(int index)
+    private string GetEnemyTerritoryLine(int index)
     {
         if (index >= _enemies.Count)
         {
-            return "0 | ATK 0";
+            return "0";
         }
 
         var enemy = _enemies[index];
@@ -720,7 +719,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return "OUT";
         }
 
-        return enemy.CollectedResources + " | ATK " + enemy.AttackResources;
+        return _board.CountOwnedCells(enemy.Faction) + " | ATK " + enemy.AttackResources;
     }
 
     private PaperPrototypeActor GetActor(PaperFaction faction)
