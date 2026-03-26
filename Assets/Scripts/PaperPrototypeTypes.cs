@@ -4,5 +4,6 @@ public enum PaperFaction
     Player = 1,
     Enemy = 2,
     EnemyTwo = 3,
-    EnemyThree = 4
+    EnemyThree = 4,
+    EnemyFour = 5
 }

@@ -73,6 +73,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f));
         CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f));
         CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f));
+        CreateEnemyIfActive("Enemy Four", PaperFaction.EnemyFour, new Color(0.62f, 0.9f, 0.38f, 1f));
         CreateFrontierRoot();
         CreateRuntimeUi();
         CreateStatus();
@@ -457,6 +458,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f), hudIndex++);
         CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f), hudIndex++);
         CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyFour, "Bot D %", new Color(0.62f, 0.9f, 0.38f, 1f), hudIndex++);
     }
 
     private void CreateTerritoryPercentLabelIfActive(PaperFaction faction, string objectName, Color color, int hudIndex)
@@ -1121,6 +1123,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 return "B";
             case PaperFaction.EnemyThree:
                 return "C";
+            case PaperFaction.EnemyFour:
+                return "D";
             default:
                 return "?";
         }
@@ -1138,6 +1142,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 return "Bot B";
             case PaperFaction.EnemyThree:
                 return "Bot C";
+            case PaperFaction.EnemyFour:
+                return "Bot D";
             default:
                 return "?";
         }

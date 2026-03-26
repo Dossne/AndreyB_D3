@@ -7,6 +7,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private const int LevelTwo = 2;
     private const int LevelThree = 3;
     private const int LevelFour = 4;
+    private const int LevelFive = 5;
 
     public struct FrontierSegment
     {
@@ -550,6 +551,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 SeedTerritory(PaperFaction.EnemyThree, new RectInt((Width / 2) - 2, Height - 7, 5, 5));
                 CreateLevelFourWalls();
                 break;
+            case LevelFive:
+                SeedTerritory(PaperFaction.Player, new RectInt((Width / 2) - 2, (Height / 2) - 2, 5, 5));
+                SeedTerritory(PaperFaction.Enemy, new RectInt(1, Height - 6, 5, 5));
+                SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 6, Height - 6, 5, 5));
+                SeedTerritory(PaperFaction.EnemyThree, new RectInt(1, 1, 5, 5));
+                SeedTerritory(PaperFaction.EnemyFour, new RectInt(Width - 6, 1, 5, 5));
+                CreateLevelFiveWalls();
+                break;
             case LevelOne:
             default:
                 SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
@@ -882,6 +891,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         SetBlockedRect(new RectInt(18, 12, 2, 4));
     }
 
+    private void CreateLevelFiveWalls()
+    {
+        SetBlockedRect(new RectInt((Width / 2) - 2, Height - 3, 4, 2));
+        SetBlockedRect(new RectInt((Width / 2) - 2, 1, 4, 2));
+        SetBlockedRect(new RectInt(1, (Height / 2) - 2, 2, 4));
+        SetBlockedRect(new RectInt(Width - 3, (Height / 2) - 2, 2, 4));
+    }
+
     private void SetBlockedRect(RectInt rect)
     {
         for (var x = rect.xMin; x < rect.xMax; x++)
@@ -962,6 +979,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 return new Color(0.95f, 0.28f, 0.62f, 1f);
             case PaperFaction.EnemyThree:
                 return new Color(0.98f, 0.9f, 0.3f, 1f);
+            case PaperFaction.EnemyFour:
+                return new Color(0.56f, 0.82f, 0.34f, 1f);
             default:
                 return new Color(0.12f, 0.14f, 0.17f, 1f);
         }
