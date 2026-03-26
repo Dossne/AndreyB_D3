@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class PaperPrototypeGameController : MonoBehaviour
@@ -38,6 +39,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float WinCoverageTarget = 0.5f;
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
+    private const string MainMenuSceneName = "MainMenu";
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -45,6 +47,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _status;
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
+    private GameObject _victoryOverlay;
     private readonly Dictionary<PaperFaction, TextMesh> _territoryPercentLabels = new Dictionary<PaperFaction, TextMesh>();
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
@@ -238,6 +241,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         EnsureEventSystem();
         _virtualJoystick = PaperPrototypeVirtualJoystick.Create(canvasObject.transform);
+        CreateVictoryOverlay(canvasObject.transform);
     }
 
     private void CreateFrontierRoot()
@@ -514,15 +518,93 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             {
                 _isGameOver = true;
                 _status.text = "Player Wins\nAll Enemies Eliminated";
+                ShowVictoryOverlay();
             }
 
             return;
         }
 
         _isGameOver = true;
+        if (playerCells >= winCellTarget)
+        {
+            ShowVictoryOverlay();
+        }
+
         _status.text =
             (playerCells >= winCellTarget ? "Player Wins\n50% Captured\n" : "Enemy Wins\n50% Captured\n") +
             "Final Score " + playerCells + " : " + enemyCells;
+    }
+
+    private void CreateVictoryOverlay(Transform parent)
+    {
+        _victoryOverlay = new GameObject("Victory Overlay");
+        _victoryOverlay.transform.SetParent(parent, false);
+
+        var overlayRect = _victoryOverlay.AddComponent<RectTransform>();
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+
+        var overlayImage = _victoryOverlay.AddComponent<Image>();
+        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
+
+        var title = CreateOverlayText("Victory Title", _victoryOverlay.transform, new Vector2(0f, 90f), new Vector2(640f, 120f), 56, "Победа!");
+        title.color = Color.white;
+
+        var buttonObject = new GameObject("Menu Button");
+        buttonObject.transform.SetParent(_victoryOverlay.transform, false);
+
+        var buttonRect = buttonObject.AddComponent<RectTransform>();
+        buttonRect.sizeDelta = new Vector2(280f, 96f);
+        buttonRect.anchoredPosition = new Vector2(0f, -20f);
+
+        var buttonImage = buttonObject.AddComponent<Image>();
+        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
+
+        var button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = buttonImage;
+        button.onClick.AddListener(ReturnToMainMenu);
+
+        var buttonText = CreateOverlayText("Menu Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, "В меню");
+        buttonText.color = Color.white;
+
+        _victoryOverlay.SetActive(false);
+    }
+
+    private static Text CreateOverlayText(string objectName, Transform parent, Vector2 anchoredPosition, Vector2 size, int fontSize, string content)
+    {
+        var textObject = new GameObject(objectName);
+        textObject.transform.SetParent(parent, false);
+
+        var rectTransform = textObject.AddComponent<RectTransform>();
+        rectTransform.sizeDelta = size;
+        rectTransform.anchoredPosition = anchoredPosition;
+
+        var text = textObject.AddComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = fontSize;
+        text.text = content;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private void ShowVictoryOverlay()
+    {
+        if (_victoryOverlay == null)
+        {
+            return;
+        }
+
+        _victoryOverlay.SetActive(true);
+    }
+
+    private static void ReturnToMainMenu()
+    {
+        SceneManager.LoadScene(MainMenuSceneName);
     }
 
     private void RefreshFrontiers(List<PaperPrototypeBoard.FrontierSegment> segments)
