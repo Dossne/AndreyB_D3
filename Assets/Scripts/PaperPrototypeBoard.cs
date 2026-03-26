@@ -33,6 +33,9 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private const int InitialResourceCount = 96;
     private const float ResourceRespawnInterval = 5f;
+    private const float GrowthResourceWaveSpeed = 3.2f;
+    private const float GrowthResourceWaveWidth = 1.15f;
+    private const float GrowthResourceWaveIntensity = 0.38f;
     private static readonly Vector2Int[] NeighborOffsets =
     {
         Vector2Int.up,
@@ -123,6 +126,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void Update()
     {
+        UpdateGrowthResourceShimmer();
+
         _resourceRespawnTimer += Time.deltaTime;
         if (_resourceRespawnTimer < ResourceRespawnInterval)
         {
@@ -131,6 +136,34 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         _resourceRespawnTimer = 0f;
         RespawnResourcesRandomly();
+    }
+
+    private void UpdateGrowthResourceShimmer()
+    {
+        var waveHead = Mathf.Repeat(Time.time * GrowthResourceWaveSpeed, Width + GrowthResourceWaveWidth * 2f) - GrowthResourceWaveWidth;
+
+        for (var x = 0; x < Width; x++)
+        {
+            var waveDistance = Mathf.Abs(x - waveHead);
+            var waveStrength = Mathf.Clamp01(1f - (waveDistance / GrowthResourceWaveWidth));
+            if (waveStrength > 0f)
+            {
+                waveStrength *= waveStrength;
+            }
+
+            for (var y = 0; y < Height; y++)
+            {
+                var cellData = _cells[x, y];
+                var renderer = cellData.GrowthResourceRenderer;
+                if (renderer == null || !cellData.HasResource || cellData.IsBlocked)
+                {
+                    continue;
+                }
+
+                var brightness = 1f + waveStrength * GrowthResourceWaveIntensity;
+                renderer.color = new Color(brightness, brightness, brightness, 1f);
+            }
+        }
     }
 
     public bool Contains(Vector2Int cell)
