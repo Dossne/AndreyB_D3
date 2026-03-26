@@ -50,6 +50,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private GameObject _victoryOverlay;
+    private GameObject _pauseOverlay;
     private Text _pauseButtonIcon;
     private readonly Dictionary<PaperFaction, TextMesh> _territoryPercentLabels = new Dictionary<PaperFaction, TextMesh>();
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
@@ -333,6 +334,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         EnsureEventSystem();
         _virtualJoystick = PaperPrototypeVirtualJoystick.Create(canvasObject.transform);
         CreatePauseButton(canvasObject.transform);
+        CreatePauseOverlay(canvasObject.transform);
         CreateVictoryOverlay(canvasObject.transform);
     }
 
@@ -357,6 +359,48 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         _pauseButtonIcon = CreateOverlayText("Pause Icon", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 44, "II");
         _pauseButtonIcon.color = new Color(1f, 1f, 1f, 0.95f);
+    }
+
+    private void CreatePauseOverlay(Transform parent)
+    {
+        _pauseOverlay = new GameObject("Pause Overlay");
+        _pauseOverlay.transform.SetParent(parent, false);
+
+        var overlayRect = _pauseOverlay.AddComponent<RectTransform>();
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+
+        var overlayImage = _pauseOverlay.AddComponent<Image>();
+        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
+
+        var title = CreateOverlayText("Pause Title", _pauseOverlay.transform, new Vector2(0f, 120f), new Vector2(640f, 120f), 56, "Pause");
+        title.color = Color.white;
+
+        CreatePauseOverlayButton(_pauseOverlay.transform, "Resume Button", "Продолжить", new Vector2(0f, 10f), ResumeFromPause);
+        CreatePauseOverlayButton(_pauseOverlay.transform, "Menu Button", "В меню", new Vector2(0f, -110f), ReturnToMainMenu);
+        _pauseOverlay.SetActive(false);
+    }
+
+    private void CreatePauseOverlayButton(Transform parent, string objectName, string label, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick)
+    {
+        var buttonObject = new GameObject(objectName);
+        buttonObject.transform.SetParent(parent, false);
+
+        var buttonRect = buttonObject.AddComponent<RectTransform>();
+        buttonRect.sizeDelta = new Vector2(320f, 96f);
+        buttonRect.anchoredPosition = anchoredPosition;
+
+        var buttonImage = buttonObject.AddComponent<Image>();
+        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
+
+        var button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = buttonImage;
+        button.onClick.AddListener(onClick);
+
+        var buttonText = CreateOverlayText(objectName + " Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, label);
+        buttonText.color = Color.white;
     }
 
     private void CreateFrontierRoot()
@@ -735,16 +779,37 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _isPaused = !_isPaused;
         Time.timeScale = _isPaused ? 0f : 1f;
 
+        if (_pauseOverlay != null)
+        {
+            _pauseOverlay.SetActive(_isPaused);
+        }
+
         if (_pauseButtonIcon != null)
         {
             _pauseButtonIcon.text = _isPaused ? ">" : "II";
         }
     }
 
+    private void ResumeFromPause()
+    {
+        if (!_isPaused)
+        {
+            return;
+        }
+
+        TogglePause();
+    }
+
     private void ReturnToMainMenu()
     {
         _isPaused = false;
         Time.timeScale = 1f;
+
+        if (_pauseOverlay != null)
+        {
+            _pauseOverlay.SetActive(false);
+        }
+
         SceneManager.LoadScene(MainMenuSceneName);
     }
 
