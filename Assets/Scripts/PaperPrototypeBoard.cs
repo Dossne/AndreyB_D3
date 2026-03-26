@@ -92,7 +92,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 growthResourceRenderer.sprite = _growthResourceSprite;
                 growthResourceRenderer.color = new Color(1f, 1f, 1f, 0f);
                 growthResourceRenderer.sortingOrder = 1;
-                growthResourceObject.transform.localScale = Vector3.one * (CellSize * 0.72f);
+                growthResourceObject.transform.localScale = Vector3.one * (CellSize * 0.86f);
 
                 var attackResourceObject = new GameObject("Attack Resource");
                 attackResourceObject.transform.SetParent(cellObject.transform, false);
@@ -1044,7 +1044,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         effectRenderer.sprite = isAttackResource ? _circleSprite : _growthResourceSprite;
         effectRenderer.drawMode = SpriteDrawMode.Simple;
         effectRenderer.size = Vector2.one;
-        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : CellSize * 0.72f);
+        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : CellSize * 0.86f);
         effectRenderer.color = isAttackResource
             ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
             : new Color(1f, 1f, 1f, 1f);
