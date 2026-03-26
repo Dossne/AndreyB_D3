@@ -882,7 +882,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         SetBlockedRect(new RectInt(18, 12, 2, 4));
         SetBlockedRect(new RectInt(11, 8, 6, 2));
         SetBlockedRect(new RectInt(17, 8, 5, 2));
-        SetBlockedRect(new RectInt(12, 13, 5, 2));
+        SetBlockedRect(new RectInt(12, 10, 5, 1));
     }
 
     private void SetBlockedRect(RectInt rect)
