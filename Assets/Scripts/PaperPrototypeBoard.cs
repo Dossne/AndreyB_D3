@@ -162,7 +162,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             StopCoroutine(cellData.OwnershipAnimation);
         }
 
-        cellData.OwnershipAnimation = StartCoroutine(AnimateOwnershipChange(cellData, GetColor(faction)));
+        cellData.OwnershipAnimation = StartCoroutine(AnimateOwnershipChange(cellData, GetColor(faction, false, false, false)));
     }
 
     private System.Collections.IEnumerator AnimateOwnershipChange(CellData cellData, Color targetColor)
