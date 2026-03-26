@@ -36,6 +36,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private const float InputDeadZone = 0.2f;
     private const float PointerDeltaThreshold = 4f;
+    private const float MouseDirectionSmoothness = 0.2f;
     private const int GrowthCost = 1;
     private const float WinCoverageTarget = 0.5f;
     private const float FrontierAttackDrainPerSecond = 1f;
@@ -57,6 +58,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private Transform _frontierRoot;
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
+    private Vector2 _lastMouseScreenPosition;
+    private Vector2 _smoothedMouseDirection;
+    private bool _wasMouseDragging;
     private bool _isGameOver;
 
     public void Initialize(PaperPrototypeBoard board)
@@ -219,6 +223,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         if (!Input.GetMouseButton(0))
         {
+            _wasMouseDragging = false;
+            _smoothedMouseDirection = Vector2.zero;
             return false;
         }
 
@@ -227,13 +233,25 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return false;
         }
 
-        direction = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
-        if (direction.sqrMagnitude < 0.0001f)
+        var currentMousePosition = (Vector2)Input.mousePosition;
+        if (!_wasMouseDragging)
+        {
+            _wasMouseDragging = true;
+            _lastMouseScreenPosition = currentMousePosition;
+            _smoothedMouseDirection = Vector2.zero;
+            return false;
+        }
+
+        var mouseDelta = currentMousePosition - _lastMouseScreenPosition;
+        _lastMouseScreenPosition = currentMousePosition;
+        if (mouseDelta.sqrMagnitude < PointerDeltaThreshold * PointerDeltaThreshold)
         {
             return false;
         }
 
-        direction = Vector2.ClampMagnitude(direction, 1f);
+        var targetDirection = Vector2.ClampMagnitude(mouseDelta / PointerDeltaThreshold, 1f);
+        _smoothedMouseDirection = Vector2.Lerp(_smoothedMouseDirection, targetDirection, MouseDirectionSmoothness);
+        direction = Vector2.ClampMagnitude(_smoothedMouseDirection, 1f);
         return true;
     }
 
