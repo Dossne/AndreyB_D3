@@ -22,6 +22,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public bool HasResource;
         public bool HasAttackResource;
         public SpriteRenderer Renderer;
+        public SpriteRenderer AttackResourceRenderer;
     }
 
     private const int InitialResourceCount = 96;
@@ -36,6 +37,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private CellData[,] _cells;
     private Sprite _sprite;
+    private Sprite _circleSprite;
     private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
     private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
     private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
@@ -54,6 +56,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         LevelIndex = levelIndex;
         _cells = new CellData[Width, Height];
         _sprite = CreateSprite();
+        _circleSprite = CreateCircleSprite();
         _activeFactions.Clear();
         _spawnCells.Clear();
 
@@ -71,10 +74,21 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 renderer.size = Vector2.one * (CellSize * 0.95f);
                 renderer.sortingOrder = 0;
 
+                var attackResourceObject = new GameObject("Attack Resource");
+                attackResourceObject.transform.SetParent(cellObject.transform, false);
+                attackResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+
+                var attackResourceRenderer = attackResourceObject.AddComponent<SpriteRenderer>();
+                attackResourceRenderer.sprite = _circleSprite;
+                attackResourceRenderer.color = new Color(0.96f, 0.18f, 0.16f, 0f);
+                attackResourceRenderer.sortingOrder = 2;
+                attackResourceObject.transform.localScale = Vector3.one * (CellSize * 0.42f);
+
                 _cells[x, y] = new CellData
                 {
                     Owner = PaperFaction.Neutral,
-                    Renderer = renderer
+                    Renderer = renderer,
+                    AttackResourceRenderer = attackResourceRenderer
                 };
             }
         }
@@ -855,11 +869,19 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void RefreshCell(Vector2Int cell)
     {
-        _cells[cell.x, cell.y].Renderer.color = GetColor(
+        var cellData = _cells[cell.x, cell.y];
+        cellData.Renderer.color = GetColor(
             _cells[cell.x, cell.y].Owner,
             _cells[cell.x, cell.y].IsBlocked,
             _cells[cell.x, cell.y].HasResource,
             _cells[cell.x, cell.y].HasAttackResource);
+
+        if (cellData.AttackResourceRenderer != null)
+        {
+            cellData.AttackResourceRenderer.color = cellData.HasAttackResource
+                ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
+                : new Color(0.96f, 0.18f, 0.16f, 0f);
+        }
     }
 
     private static Color GetColor(PaperFaction faction, bool isBlocked, bool hasResource, bool hasAttackResource)
@@ -876,7 +898,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
         {
-            return new Color(1f, 0.24f, 0.24f, 1f);
+            return GetColor(faction, isBlocked, false, false);
         }
 
         switch (faction)
@@ -904,6 +926,37 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             new Rect(0f, 0f, 1f, 1f),
             new Vector2(0.5f, 0.5f),
             1f,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateCircleSprite()
+    {
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        var radius = size * 0.42f;
+        var clear = new Color(1f, 1f, 1f, 0f);
+        var fill = Color.white;
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var distance = Vector2.Distance(new Vector2(x, y), center);
+                texture.SetPixel(x, y, distance <= radius ? fill : clear);
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
             0u,
             SpriteMeshType.FullRect);
     }
