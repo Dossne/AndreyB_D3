@@ -5,6 +5,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 {
     private const int LevelOne = 1;
     private const int LevelTwo = 2;
+    private const int LevelThree = 3;
 
     public struct FrontierSegment
     {
@@ -17,6 +18,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private sealed class CellData
     {
         public PaperFaction Owner;
+        public bool IsBlocked;
         public bool HasResource;
         public bool HasAttackResource;
         public SpriteRenderer Renderer;
@@ -104,9 +106,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return Contains(cell) ? _cells[cell.x, cell.y].Owner : PaperFaction.Neutral;
     }
 
+    public bool IsBlocked(Vector2Int cell)
+    {
+        return Contains(cell) && _cells[cell.x, cell.y].IsBlocked;
+    }
+
     public void SetOwner(Vector2Int cell, PaperFaction faction)
     {
-        if (!Contains(cell))
+        if (!Contains(cell) || _cells[cell.x, cell.y].IsBlocked)
         {
             return;
         }
@@ -212,6 +219,23 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             for (var y = 0; y < Height; y++)
             {
                 if (_cells[x, y].Owner == faction)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    public int CountPlayableCells()
+    {
+        var count = 0;
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                if (!_cells[x, y].IsBlocked)
                 {
                     count++;
                 }
@@ -383,6 +407,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     public List<Vector2Int> CaptureEnclosedArea(PaperFaction faction, IReadOnlyCollection<Vector2Int> trailCells)
     {
         var blocked = new bool[Width, Height];
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                blocked[x, y] = _cells[x, y].IsBlocked;
+            }
+        }
+
         foreach (var trailCell in trailCells)
         {
             if (Contains(trailCell))
@@ -465,6 +497,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 SeedTerritory(PaperFaction.Enemy, new RectInt(2, Height - 7, 5, 5));
                 SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, 2, 5, 5));
                 break;
+            case LevelThree:
+                SeedTerritory(PaperFaction.Player, new RectInt(2, 2, 5, 5));
+                SeedTerritory(PaperFaction.Enemy, new RectInt(2, Height - 7, 5, 5));
+                SeedTerritory(PaperFaction.EnemyTwo, new RectInt(Width - 7, Height - 7, 5, 5));
+                SeedTerritory(PaperFaction.EnemyThree, new RectInt(Width - 7, 2, 5, 5));
+                CreateCenterCrossBlock(11, 3);
+                break;
             case LevelOne:
             default:
                 SeedTerritory(PaperFaction.Player, new RectInt(2, 7, 5, 5));
@@ -490,7 +529,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             for (var y = 0; y < Height; y++)
             {
                 var cell = _cells[x, y];
-                if (cell.Owner == PaperFaction.Neutral)
+                if (cell.Owner == PaperFaction.Neutral && !cell.IsBlocked)
                 {
                     availableCells.Add(new Vector2Int(x, y));
                 }
@@ -516,6 +555,11 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         {
             var cell = _resourceGeneratorCells[i];
             var owner = _cells[cell.x, cell.y].Owner;
+            if (_cells[cell.x, cell.y].IsBlocked)
+            {
+                continue;
+            }
+
             var hasFrontier = owner != PaperFaction.Neutral && frontierFactions.Contains(owner);
 
             if (owner == PaperFaction.Neutral)
@@ -575,6 +619,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             return;
         }
 
+        if (_cells[cell.x, cell.y].IsBlocked)
+        {
+            _cells[cell.x, cell.y].HasResource = false;
+            _cells[cell.x, cell.y].HasAttackResource = false;
+            RefreshCell(cell);
+            return;
+        }
+
         _cells[cell.x, cell.y].HasResource = hasResource;
         if (hasResource)
         {
@@ -588,6 +640,14 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         if (!Contains(cell))
         {
+            return;
+        }
+
+        if (_cells[cell.x, cell.y].IsBlocked)
+        {
+            _cells[cell.x, cell.y].HasAttackResource = false;
+            _cells[cell.x, cell.y].HasResource = false;
+            RefreshCell(cell);
             return;
         }
 
@@ -634,7 +694,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         var neighborOwner = GetOwner(neighbor);
-        if (neighborOwner == PaperFaction.Neutral || neighborOwner == owner)
+        if (_cells[neighbor.x, neighbor.y].IsBlocked || neighborOwner == PaperFaction.Neutral || neighborOwner == owner)
         {
             return;
         }
@@ -662,7 +722,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         for (var x = 0; x < Width; x++)
         {
             var candidate = new Vector2Int(x, row);
-            if (GetOwner(candidate) != PaperFaction.Neutral)
+            if (_cells[candidate.x, candidate.y].IsBlocked || GetOwner(candidate) != PaperFaction.Neutral)
             {
                 continue;
             }
@@ -744,6 +804,44 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return bestDistance == int.MaxValue ? 999 : bestDistance;
     }
 
+    private void CreateCenterCrossBlock(int span, int thickness)
+    {
+        var centerX = Width / 2;
+        var centerY = Height / 2;
+        var halfSpan = span / 2;
+        var halfThickness = thickness / 2;
+
+        for (var x = centerX - halfThickness; x <= centerX + halfThickness; x++)
+        {
+            for (var y = centerY - halfSpan; y <= centerY + halfSpan; y++)
+            {
+                SetBlockedCell(new Vector2Int(x, y));
+            }
+        }
+
+        for (var x = centerX - halfSpan; x <= centerX + halfSpan; x++)
+        {
+            for (var y = centerY - halfThickness; y <= centerY + halfThickness; y++)
+            {
+                SetBlockedCell(new Vector2Int(x, y));
+            }
+        }
+    }
+
+    private void SetBlockedCell(Vector2Int cell)
+    {
+        if (!Contains(cell))
+        {
+            return;
+        }
+
+        _cells[cell.x, cell.y].IsBlocked = true;
+        _cells[cell.x, cell.y].Owner = PaperFaction.Neutral;
+        _cells[cell.x, cell.y].HasResource = false;
+        _cells[cell.x, cell.y].HasAttackResource = false;
+        RefreshCell(cell);
+    }
+
     private void RefreshAll()
     {
         for (var x = 0; x < Width; x++)
@@ -759,12 +857,18 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         _cells[cell.x, cell.y].Renderer.color = GetColor(
             _cells[cell.x, cell.y].Owner,
+            _cells[cell.x, cell.y].IsBlocked,
             _cells[cell.x, cell.y].HasResource,
             _cells[cell.x, cell.y].HasAttackResource);
     }
 
-    private static Color GetColor(PaperFaction faction, bool hasResource, bool hasAttackResource)
+    private static Color GetColor(PaperFaction faction, bool isBlocked, bool hasResource, bool hasAttackResource)
     {
+        if (isBlocked)
+        {
+            return new Color(0.28f, 0.3f, 0.34f, 1f);
+        }
+
         if (hasResource && faction == PaperFaction.Neutral)
         {
             return new Color(0.45f, 0.95f, 0.35f, 1f);

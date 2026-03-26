@@ -66,7 +66,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     {
         EnteredExistingTrailCell = false;
         UpdateVisualRotation();
-        var nextWorldPosition = transform.position + (Vector3)(_moveDirection * (MoveSpeed * deltaTime));
+        var nextWorldPosition = ResolveMovement(deltaTime);
         transform.position = _board.ClampWorld(nextWorldPosition);
         CollectAttackResources();
         UpdateTrailVisual();
@@ -315,5 +315,30 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         }
 
         AddAttackResources(collected);
+    }
+
+    private Vector3 ResolveMovement(float deltaTime)
+    {
+        var origin = transform.position;
+        var step = _moveDirection * (MoveSpeed * deltaTime);
+        var target = _board.ClampWorld(origin + (Vector3)step);
+        if (!_board.IsBlocked(_board.GetCellFromWorld(target)))
+        {
+            return target;
+        }
+
+        var horizontalTarget = _board.ClampWorld(origin + new Vector3(step.x, 0f, 0f));
+        if (!_board.IsBlocked(_board.GetCellFromWorld(horizontalTarget)))
+        {
+            return horizontalTarget;
+        }
+
+        var verticalTarget = _board.ClampWorld(origin + new Vector3(0f, step.y, 0f));
+        if (!_board.IsBlocked(_board.GetCellFromWorld(verticalTarget)))
+        {
+            return verticalTarget;
+        }
+
+        return origin;
     }
 }

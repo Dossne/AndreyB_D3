@@ -348,7 +348,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             enemyCells += _board.CountOwnedCells(_enemies[i].Faction);
         }
 
-        var totalCells = _board.Width * _board.Height;
+        var totalCells = _board.CountPlayableCells();
 
         _status.text =
             "Move: Stick / WASD / Arrows\n" +
@@ -358,7 +358,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void UpdateTerritoryPercentLabels()
     {
-        var totalCells = _board.Width * _board.Height;
+        var totalCells = _board.CountPlayableCells();
         foreach (var entry in _territoryPercentLabels)
         {
             var faction = entry.Key;
@@ -490,7 +490,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             for (var y = 0; y < _board.Height; y++)
             {
                 var cell = new Vector2Int(x, y);
-                if (_board.GetOwner(cell) != PaperFaction.Neutral)
+                if (_board.IsBlocked(cell) || _board.GetOwner(cell) != PaperFaction.Neutral)
                 {
                     continue;
                 }
@@ -514,7 +514,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var playerCells = _board.CountOwnedCells(PaperFaction.Player);
         var enemyCells = 0;
         var activeEnemyCount = 0;
-        var totalCells = _board.Width * _board.Height;
+        var totalCells = _board.CountPlayableCells();
         var winCellTarget = Mathf.CeilToInt(totalCells * WinCoverageTarget);
         for (var i = 0; i < _enemies.Count; i++)
         {
