@@ -8,6 +8,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 {
     private enum EnemyAiPhase
     {
+        ExitTerritory,
         SeekResource,
         ReturnHome
     }
@@ -16,7 +17,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
+        public Vector2Int ExitCell;
+        public Vector2Int ReturnCell;
         public Vector2Int ResourceCell;
+        public Vector3 LastWorldPosition;
+        public float StuckTimer;
     }
 
     private sealed class FrontierBattleState
@@ -42,6 +47,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
     private const string MainMenuSceneName = "MainMenu";
+    private const int EnemyPreferredTrailLength = 6;
+    private const float EnemyStuckReplanDelay = 0.55f;
 
     private PaperPrototypeBoard _board;
     private PaperPrototypeActor _player;
@@ -95,7 +102,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         UpdateEliminations();
         HandlePlayerInput();
-        UpdateEnemyDirections();
+        UpdateEnemyDirections(Time.deltaTime);
 
         _player.Tick(Time.deltaTime);
         for (var i = 0; i < _enemies.Count; i++)
@@ -264,7 +271,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         return true;
     }
 
-    private void UpdateEnemyDirections()
+    private void UpdateEnemyDirections(float deltaTime)
     {
         for (var i = 0; i < _enemies.Count; i++)
         {
@@ -275,7 +282,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             }
 
             var aiState = _enemyAiStates[i];
-            UpdateEnemyAi(enemy, aiState);
+            UpdateEnemyAi(enemy, aiState, deltaTime);
 
             var direction = (Vector2)(_board.GetWorldPosition(aiState.TargetCell) - enemy.transform.position);
             if (direction.sqrMagnitude > 0.01f)
@@ -302,6 +309,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
+            ExitCell = enemy.SpawnCell,
+            ReturnCell = enemy.SpawnCell,
             ResourceCell = enemy.SpawnCell
         });
         _lastEnemyGrowthRows[faction] = null;
@@ -582,13 +591,19 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
-    private void UpdateEnemyAi(PaperPrototypeActor enemy, EnemyAiState aiState)
+    private void UpdateEnemyAi(PaperPrototypeActor enemy, EnemyAiState aiState, float deltaTime)
     {
+        UpdateEnemyStuckState(enemy, aiState, deltaTime);
+        if (aiState.StuckTimer >= EnemyStuckReplanDelay)
+        {
+            RecoverEnemyFromStuck(enemy, aiState);
+        }
+
         if (!enemy.IsOutsideTerritory)
         {
-            if (aiState.Phase == EnemyAiPhase.ReturnHome
+            if (aiState.Phase != EnemyAiPhase.ExitTerritory
                 || aiState.TargetCell == enemy.CurrentCell
-                || _board.GetOwner(aiState.TargetCell) == enemy.Faction)
+                || _board.GetOwner(aiState.TargetCell) != enemy.Faction)
             {
                 PlanEnemyRun(enemy, aiState);
             }
@@ -598,24 +613,38 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         switch (aiState.Phase)
         {
+            case EnemyAiPhase.ExitTerritory:
+                aiState.Phase = EnemyAiPhase.SeekResource;
+                aiState.TargetCell = aiState.ResourceCell;
+                break;
             case EnemyAiPhase.SeekResource:
                 if (enemy.CurrentCell == aiState.ResourceCell
-                    || enemy.TrailLength >= 6
-                    || (!_board.HasResource(aiState.ResourceCell) && enemy.TrailLength >= 2))
+                    || enemy.TrailLength >= EnemyPreferredTrailLength)
                 {
                     aiState.Phase = EnemyAiPhase.ReturnHome;
-                    aiState.TargetCell = enemy.SpawnCell;
+                    UpdateEnemyReturnTarget(enemy, aiState);
+                    break;
+                }
+
+                if (!_board.HasResource(aiState.ResourceCell))
+                {
+                    if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var replacementResource))
+                    {
+                        aiState.ResourceCell = replacementResource;
+                        aiState.TargetCell = replacementResource;
+                        UpdateEnemyReturnTarget(enemy, aiState);
+                    }
+                    else
+                    {
+                        aiState.Phase = EnemyAiPhase.ReturnHome;
+                        UpdateEnemyReturnTarget(enemy, aiState);
+                    }
                 }
 
                 break;
             default:
-                aiState.TargetCell = enemy.SpawnCell;
+                UpdateEnemyReturnTarget(enemy, aiState);
                 break;
-        }
-
-        if (aiState.Phase == EnemyAiPhase.ReturnHome)
-        {
-            aiState.TargetCell = enemy.SpawnCell;
         }
     }
 
@@ -627,9 +656,61 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             resourceCell = FindNeutralCellNearPlayer(enemy);
         }
 
-        aiState.Phase = EnemyAiPhase.SeekResource;
+        var exitCell = enemy.SpawnCell;
+        if (!_board.TryGetClosestTerritoryEdgeCell(enemy.Faction, resourceCell, out exitCell))
+        {
+            exitCell = enemy.SpawnCell;
+        }
+
+        aiState.Phase = EnemyAiPhase.ExitTerritory;
+        aiState.ExitCell = exitCell;
+        aiState.ReturnCell = exitCell;
         aiState.ResourceCell = resourceCell;
-        aiState.TargetCell = resourceCell;
+        aiState.TargetCell = exitCell;
+        aiState.LastWorldPosition = enemy.transform.position;
+        aiState.StuckTimer = 0f;
+    }
+
+    private void UpdateEnemyReturnTarget(PaperPrototypeActor enemy, EnemyAiState aiState)
+    {
+        if (!_board.TryGetClosestTerritoryEdgeCell(enemy.Faction, enemy.CurrentCell, out var returnCell))
+        {
+            returnCell = enemy.SpawnCell;
+        }
+
+        aiState.ReturnCell = returnCell;
+        if (aiState.Phase == EnemyAiPhase.ReturnHome)
+        {
+            aiState.TargetCell = returnCell;
+        }
+    }
+
+    private void UpdateEnemyStuckState(PaperPrototypeActor enemy, EnemyAiState aiState, float deltaTime)
+    {
+        var movedDistance = Vector3.Distance(enemy.transform.position, aiState.LastWorldPosition);
+        if (movedDistance <= _board.CellSize * 0.05f)
+        {
+            aiState.StuckTimer += deltaTime;
+            return;
+        }
+
+        aiState.LastWorldPosition = enemy.transform.position;
+        aiState.StuckTimer = 0f;
+    }
+
+    private void RecoverEnemyFromStuck(PaperPrototypeActor enemy, EnemyAiState aiState)
+    {
+        aiState.StuckTimer = 0f;
+        aiState.LastWorldPosition = enemy.transform.position;
+
+        if (!enemy.IsOutsideTerritory)
+        {
+            PlanEnemyRun(enemy, aiState);
+            return;
+        }
+
+        aiState.Phase = EnemyAiPhase.ReturnHome;
+        UpdateEnemyReturnTarget(enemy, aiState);
     }
 
     private Vector2Int FindNeutralCellNearPlayer(PaperPrototypeActor enemy)

@@ -428,6 +428,37 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return foundResource;
     }
 
+    public bool TryGetClosestTerritoryEdgeCell(PaperFaction faction, Vector2Int target, out Vector2Int edgeCell)
+    {
+        edgeCell = default;
+        var foundCell = false;
+        var bestDistance = int.MaxValue;
+
+        for (var x = 0; x < Width; x++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (GetOwner(cell) != faction || !HasAdjacentOpenCell(cell, faction))
+                {
+                    continue;
+                }
+
+                var distance = Mathf.Abs(cell.x - target.x) + Mathf.Abs(cell.y - target.y);
+                if (foundCell && distance >= bestDistance)
+                {
+                    continue;
+                }
+
+                foundCell = true;
+                bestDistance = distance;
+                edgeCell = cell;
+            }
+        }
+
+        return foundCell;
+    }
+
     public int CollectResources(IEnumerable<Vector2Int> cells)
     {
         var collectedCount = 0;
@@ -904,6 +935,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         {
             var neighbor = cell + NeighborOffsets[i];
             if (Contains(neighbor) && GetOwner(neighbor) == faction)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasAdjacentOpenCell(Vector2Int cell, PaperFaction faction)
+    {
+        for (var i = 0; i < NeighborOffsets.Length; i++)
+        {
+            var neighbor = cell + NeighborOffsets[i];
+            if (!Contains(neighbor) || _cells[neighbor.x, neighbor.y].IsBlocked)
+            {
+                continue;
+            }
+
+            if (GetOwner(neighbor) != faction)
             {
                 return true;
             }
