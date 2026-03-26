@@ -50,6 +50,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private TextMesh _resourceCounter;
     private PaperPrototypeVirtualJoystick _virtualJoystick;
     private GameObject _victoryOverlay;
+    private Text _pauseButtonIcon;
     private readonly Dictionary<PaperFaction, TextMesh> _territoryPercentLabels = new Dictionary<PaperFaction, TextMesh>();
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
@@ -62,6 +63,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private Vector2 _smoothedMouseDirection;
     private bool _wasMouseDragging;
     private bool _isGameOver;
+    private bool _isPaused;
 
     public void Initialize(PaperPrototypeBoard board)
     {
@@ -80,6 +82,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void Update()
     {
         if (_isGameOver)
+        {
+            return;
+        }
+
+        if (_isPaused)
         {
             return;
         }
@@ -325,7 +332,31 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         EnsureEventSystem();
         _virtualJoystick = PaperPrototypeVirtualJoystick.Create(canvasObject.transform);
+        CreatePauseButton(canvasObject.transform);
         CreateVictoryOverlay(canvasObject.transform);
+    }
+
+    private void CreatePauseButton(Transform parent)
+    {
+        var buttonObject = new GameObject("Pause Button");
+        buttonObject.transform.SetParent(parent, false);
+
+        var rectTransform = buttonObject.AddComponent<RectTransform>();
+        rectTransform.anchorMin = new Vector2(1f, 1f);
+        rectTransform.anchorMax = new Vector2(1f, 1f);
+        rectTransform.pivot = new Vector2(1f, 1f);
+        rectTransform.sizeDelta = new Vector2(96f, 96f);
+        rectTransform.anchoredPosition = new Vector2(-36f, -36f);
+
+        var image = buttonObject.AddComponent<Image>();
+        image.color = new Color(0.08f, 0.12f, 0.18f, 0.82f);
+
+        var button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(TogglePause);
+
+        _pauseButtonIcon = CreateOverlayText("Pause Icon", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 44, "II");
+        _pauseButtonIcon.color = new Color(1f, 1f, 1f, 0.95f);
     }
 
     private void CreateFrontierRoot()
@@ -699,9 +730,27 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _victoryOverlay.SetActive(true);
     }
 
-    private static void ReturnToMainMenu()
+    private void TogglePause()
     {
+        _isPaused = !_isPaused;
+        Time.timeScale = _isPaused ? 0f : 1f;
+
+        if (_pauseButtonIcon != null)
+        {
+            _pauseButtonIcon.text = _isPaused ? ">" : "II";
+        }
+    }
+
+    private void ReturnToMainMenu()
+    {
+        _isPaused = false;
+        Time.timeScale = 1f;
         SceneManager.LoadScene(MainMenuSceneName);
+    }
+
+    private void OnDestroy()
+    {
+        Time.timeScale = 1f;
     }
 
     private void RefreshFrontiers(List<PaperPrototypeBoard.FrontierSegment> segments)
