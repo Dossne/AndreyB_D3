@@ -7,6 +7,14 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-1000)]
 public sealed class MainMenuBootstrap : MonoBehaviour
 {
+    private enum MenuEventIcon
+    {
+        Rocket,
+        Crown,
+        Star,
+        Portal
+    }
+
     private sealed class LevelNodeView
     {
         public RectTransform Rect;
@@ -32,6 +40,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
     private static readonly Dictionary<int, Sprite> _planetSprites = new Dictionary<int, Sprite>();
+    private static readonly Dictionary<MenuEventIcon, Sprite> _eventSprites = new Dictionary<MenuEventIcon, Sprite>();
     private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
     private RectTransform _startButtonRect;
     private Text _selectionText;
@@ -266,6 +275,53 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var buttonText = CreateText("Label", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 42, "START");
         buttonText.alignment = TextAnchor.MiddleCenter;
         buttonText.color = new Color(0.02f, 0.04f, 0.08f, 1f);
+
+        CreateEventCards(parent);
+    }
+
+    private void CreateEventCards(Transform parent)
+    {
+        CreateEventCard(parent, new Vector2(-430f, -265f), new Color(1f, 0.22f, 0.66f, 1f), new Color(1f, 0.74f, 0.24f, 1f), "Nova\nRush", MenuEventIcon.Rocket);
+        CreateEventCard(parent, new Vector2(-620f, -345f), new Color(0.12f, 1f, 0.78f, 1f), new Color(0.2f, 0.88f, 1f, 1f), "Star\nVault", MenuEventIcon.Star);
+        CreateEventCard(parent, new Vector2(430f, -265f), new Color(1f, 0.74f, 0.18f, 1f), new Color(1f, 0.46f, 0.12f, 1f), "Orbit\nKing", MenuEventIcon.Crown);
+        CreateEventCard(parent, new Vector2(620f, -345f), new Color(0.54f, 0.28f, 1f, 1f), new Color(0.18f, 1f, 0.9f, 1f), "Warp\nGate", MenuEventIcon.Portal);
+    }
+
+    private void CreateEventCard(Transform parent, Vector2 anchoredPosition, Color primaryColor, Color accentColor, string title, MenuEventIcon icon)
+    {
+        var cardObject = new GameObject(title.Replace("\n", " ") + " Event");
+        cardObject.transform.SetParent(parent, false);
+
+        var cardRect = cardObject.AddComponent<RectTransform>();
+        cardRect.sizeDelta = new Vector2(142f, 168f);
+        cardRect.anchoredPosition = anchoredPosition;
+
+        var glow = CreatePanel("Glow", cardObject.transform, Vector2.zero, new Vector2(170f, 196f), new Color(primaryColor.r, primaryColor.g, primaryColor.b, 0.16f));
+        glow.transform.SetAsFirstSibling();
+
+        var frame = CreatePanel("Frame", cardObject.transform, Vector2.zero, cardRect.sizeDelta, new Color(0.06f, 0.03f, 0.12f, 0.96f));
+        frame.rectTransform.SetAsFirstSibling();
+
+        var stripe = CreatePanel("Stripe", cardObject.transform, new Vector2(0f, 58f), new Vector2(142f, 28f), primaryColor);
+        stripe.rectTransform.SetAsLastSibling();
+
+        var iconObject = new GameObject("Icon");
+        iconObject.transform.SetParent(cardObject.transform, false);
+        var iconRect = iconObject.AddComponent<RectTransform>();
+        iconRect.sizeDelta = new Vector2(72f, 72f);
+        iconRect.anchoredPosition = new Vector2(0f, 6f);
+
+        var iconImage = iconObject.AddComponent<Image>();
+        iconImage.sprite = GetEventIconSprite(icon);
+        iconImage.color = Color.white;
+        iconImage.raycastTarget = false;
+
+        var titleText = CreateText("Title", cardObject.transform, new Vector2(0f, -44f), new Vector2(130f, 44f), 24, title);
+        titleText.alignment = TextAnchor.MiddleCenter;
+        titleText.color = accentColor;
+
+        var chip = CreatePanel("Chip", cardObject.transform, new Vector2(0f, 58f), new Vector2(118f, 18f), new Color(accentColor.r, accentColor.g, accentColor.b, 0.28f));
+        chip.rectTransform.SetAsLastSibling();
     }
 
     private void SelectLevel(int levelNumber)
@@ -465,6 +521,199 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         _planetSprites[levelNumber] = sprite;
         return sprite;
+    }
+
+    private static Sprite GetEventIconSprite(MenuEventIcon icon)
+    {
+        if (_eventSprites.TryGetValue(icon, out var cachedSprite) && cachedSprite != null)
+        {
+            return cachedSprite;
+        }
+
+        const int size = 96;
+        var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var clear = new Color(1f, 1f, 1f, 0f);
+        var outline = new Color(1f, 0.94f, 0.8f, 1f);
+        var fill = new Color(1f, 0.58f, 0.18f, 1f);
+        var glow = new Color(1f, 0.14f, 0.72f, 1f);
+        var cyan = new Color(0.18f, 1f, 0.92f, 1f);
+        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        switch (icon)
+        {
+            case MenuEventIcon.Rocket:
+                DrawDiamond(texture, center + new Vector2(0f, 8f), 18f, outline, fill);
+                DrawTriangle(texture, center + new Vector2(0f, -18f), 20f, 26f, glow);
+                DrawTriangle(texture, center + new Vector2(-16f, 0f), 10f, 16f, cyan);
+                DrawTriangle(texture, center + new Vector2(16f, 0f), 10f, 16f, cyan);
+                break;
+            case MenuEventIcon.Crown:
+                DrawCrown(texture, center + new Vector2(0f, 2f), outline, fill, glow);
+                break;
+            case MenuEventIcon.Star:
+                DrawStar(texture, center, 24f, 11f, outline, cyan);
+                break;
+            default:
+                DrawRing(texture, center, 22f, 10f, glow, cyan);
+                DrawDiamond(texture, center, 12f, outline, fill);
+                break;
+        }
+
+        texture.Apply();
+        var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+        _eventSprites[icon] = sprite;
+        return sprite;
+    }
+
+    private static void DrawDiamond(Texture2D texture, Vector2 center, float radius, Color outline, Color fill)
+    {
+        for (var y = 0; y < texture.height; y++)
+        {
+            for (var x = 0; x < texture.width; x++)
+            {
+                var offset = new Vector2(x, y) - center;
+                var manhattan = Mathf.Abs(offset.x) + Mathf.Abs(offset.y);
+                if (manhattan <= radius)
+                {
+                    var t = Mathf.InverseLerp(radius, 0f, manhattan);
+                    texture.SetPixel(x, y, Color.Lerp(outline, fill, t));
+                }
+            }
+        }
+    }
+
+    private static void DrawTriangle(Texture2D texture, Vector2 center, float halfWidth, float height, Color color)
+    {
+        var top = center + new Vector2(0f, height * 0.5f);
+        var left = center + new Vector2(-halfWidth, -height * 0.5f);
+        var right = center + new Vector2(halfWidth, -height * 0.5f);
+
+        for (var y = 0; y < texture.height; y++)
+        {
+            for (var x = 0; x < texture.width; x++)
+            {
+                var p = new Vector2(x, y);
+                if (PointInTriangle(p, top, left, right))
+                {
+                    texture.SetPixel(x, y, color);
+                }
+            }
+        }
+    }
+
+    private static void DrawStar(Texture2D texture, Vector2 center, float outerRadius, float innerRadius, Color outline, Color fill)
+    {
+        var points = new Vector2[10];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var angle = Mathf.Deg2Rad * (-90f + i * 36f);
+            var radius = (i & 1) == 0 ? outerRadius : innerRadius;
+            points[i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        }
+
+        FillPolygon(texture, points, outline, fill, center);
+    }
+
+    private static void DrawCrown(Texture2D texture, Vector2 center, Color outline, Color fill, Color glow)
+    {
+        DrawTriangle(texture, center + new Vector2(-18f, 8f), 10f, 24f, outline);
+        DrawTriangle(texture, center + new Vector2(0f, 14f), 12f, 30f, glow);
+        DrawTriangle(texture, center + new Vector2(18f, 8f), 10f, 24f, outline);
+        FillRect(texture, center + new Vector2(0f, -12f), 34f, 12f, fill);
+    }
+
+    private static void DrawRing(Texture2D texture, Vector2 center, float outerRadius, float innerRadius, Color outerColor, Color innerColor)
+    {
+        for (var y = 0; y < texture.height; y++)
+        {
+            for (var x = 0; x < texture.width; x++)
+            {
+                var distance = Vector2.Distance(new Vector2(x, y), center);
+                if (distance <= outerRadius && distance >= innerRadius)
+                {
+                    var t = Mathf.InverseLerp(outerRadius, innerRadius, distance);
+                    texture.SetPixel(x, y, Color.Lerp(outerColor, innerColor, t));
+                }
+            }
+        }
+    }
+
+    private static void FillRect(Texture2D texture, Vector2 center, float width, float height, Color color)
+    {
+        var minX = Mathf.RoundToInt(center.x - width * 0.5f);
+        var maxX = Mathf.RoundToInt(center.x + width * 0.5f);
+        var minY = Mathf.RoundToInt(center.y - height * 0.5f);
+        var maxY = Mathf.RoundToInt(center.y + height * 0.5f);
+
+        for (var y = minY; y <= maxY; y++)
+        {
+            for (var x = minX; x <= maxX; x++)
+            {
+                if (x >= 0 && x < texture.width && y >= 0 && y < texture.height)
+                {
+                    texture.SetPixel(x, y, color);
+                }
+            }
+        }
+    }
+
+    private static void FillPolygon(Texture2D texture, Vector2[] points, Color edgeColor, Color fillColor, Vector2 center)
+    {
+        for (var y = 0; y < texture.height; y++)
+        {
+            for (var x = 0; x < texture.width; x++)
+            {
+                var p = new Vector2(x, y);
+                if (!PointInPolygon(points, p))
+                {
+                    continue;
+                }
+
+                var distance = Vector2.Distance(p, center);
+                var t = Mathf.Clamp01(distance / 28f);
+                texture.SetPixel(x, y, Color.Lerp(fillColor, edgeColor, t));
+            }
+        }
+    }
+
+    private static bool PointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        var s1 = c.y - a.y;
+        var s2 = c.x - a.x;
+        var s3 = b.y - a.y;
+        var s4 = p.y - a.y;
+
+        var w1 = (a.x * s1 + s4 * s2 - p.x * s1) / (s3 * s2 - (b.x - a.x) * s1);
+        var w2 = (s4 - w1 * s3) / s1;
+        return w1 >= 0f && w2 >= 0f && (w1 + w2) <= 1f;
+    }
+
+    private static bool PointInPolygon(IReadOnlyList<Vector2> polygon, Vector2 point)
+    {
+        var isInside = false;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            var pi = polygon[i];
+            var pj = polygon[j];
+            if (((pi.y > point.y) != (pj.y > point.y)) &&
+                point.x < (pj.x - pi.x) * (point.y - pi.y) / (pj.y - pi.y) + pi.x)
+            {
+                isInside = !isInside;
+            }
+        }
+
+        return isInside;
     }
 
     private static Text CreateText(string objectName, Transform parent, Vector2 anchoredPosition, Vector2 size, int fontSize, string content)
