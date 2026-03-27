@@ -1363,7 +1363,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.12f, 0.92f, 1f, 0.34f);
+                return new Color(1f, 1f, 1f, 0.34f);
             case PaperFaction.Enemy:
                 return new Color(1f, 0.34f, 0.78f, 0.34f);
             case PaperFaction.EnemyTwo:
@@ -1543,7 +1543,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.2f, 0.98f, 1f, 1f);
+                return new Color(1f, 1f, 1f, 1f);
             case PaperFaction.Enemy:
                 return new Color(1f, 0.3f, 0.76f, 1f);
             case PaperFaction.EnemyTwo:

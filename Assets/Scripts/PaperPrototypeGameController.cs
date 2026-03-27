@@ -92,7 +92,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     public void Initialize(PaperPrototypeBoard board)
     {
         _board = board;
-        _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.12f, 0.95f, 1f, 1f));
+        _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(1f, 1f, 1f, 1f));
         CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.34f, 0.78f, 1f), EnemyAiStyle.Cautious);
         CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.68f, 0.16f, 1f), EnemyAiStyle.Balanced);
         CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(0.7f, 0.45f, 1f, 1f), EnemyAiStyle.Aggressive);
@@ -483,7 +483,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void CreateTerritoryPercentLabels()
     {
         var hudIndex = 0;
-        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.12f, 0.95f, 1f, 1f), hudIndex++);
+        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(1f, 1f, 1f, 1f), hudIndex++);
         CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.34f, 0.78f, 1f), hudIndex++);
         CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.68f, 0.16f, 1f), hudIndex++);
         CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(0.7f, 0.45f, 1f, 1f), hudIndex++);
@@ -1368,7 +1368,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.14f, 0.98f, 1f, 1f);
+                return new Color(1f, 1f, 1f, 1f);
             case PaperFaction.Enemy:
                 return new Color(1f, 0.24f, 0.78f, 1f);
             case PaperFaction.EnemyTwo:
