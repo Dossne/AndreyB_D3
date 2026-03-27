@@ -16,7 +16,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private PaperPrototypeGameController _controller;
     private Vector2 _moveDirection;
     private Sprite _sprite;
+    private Sprite _glowSprite;
     private LineRenderer _trailRenderer;
+    private LineRenderer _trailGlowRenderer;
+    private SpriteRenderer _engineGlowRenderer;
+    private Color _shipColor;
     private float _attackResourceCharge;
 
     public PaperFaction Faction { get; private set; }
@@ -39,14 +43,18 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         SpawnCell = spawnCell;
         CurrentCell = spawnCell;
         _moveDirection = GetDefaultDirection(faction);
-        _sprite = CreateSprite();
+        _shipColor = color;
+        _sprite = CreateShipSprite();
+        _glowSprite = CreateCircleSprite();
 
         var renderer = gameObject.AddComponent<SpriteRenderer>();
         renderer.sprite = _sprite;
         renderer.color = color;
         renderer.sortingOrder = 20;
         transform.position = board.GetWorldPosition(spawnCell) + new Vector3(0f, 0f, -0.1f);
-        transform.localScale = Vector3.one * (board.CellSize * 0.7f);
+        transform.localScale = Vector3.one * (board.CellSize * 0.95f);
+
+        CreateEngineGlow(color);
 
         CreateTrailRenderer(color);
         UpdateVisualRotation(true);
@@ -66,6 +74,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     {
         EnteredExistingTrailCell = false;
         UpdateVisualRotation();
+        UpdateEngineGlow();
         var nextWorldPosition = ResolveMovement(deltaTime);
         transform.position = _board.ClampWorld(nextWorldPosition);
         CollectAttackResources();
@@ -157,6 +166,12 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             _trailRenderer.positionCount = 0;
             _trailRenderer.enabled = false;
         }
+
+        if (_trailGlowRenderer != null)
+        {
+            _trailGlowRenderer.positionCount = 0;
+            _trailGlowRenderer.enabled = false;
+        }
     }
 
     private void UpdateVisualRotation(bool snap = false)
@@ -177,6 +192,22 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     private void CreateTrailRenderer(Color color)
     {
+        var glowTrailObject = new GameObject(Faction + "_TrailGlow");
+        glowTrailObject.transform.SetParent(transform.parent, false);
+
+        _trailGlowRenderer = glowTrailObject.AddComponent<LineRenderer>();
+        _trailGlowRenderer.material = new Material(Shader.Find("Sprites/Default"));
+        _trailGlowRenderer.textureMode = LineTextureMode.Stretch;
+        _trailGlowRenderer.alignment = LineAlignment.TransformZ;
+        _trailGlowRenderer.startWidth = _board.CellSize * 0.48f;
+        _trailGlowRenderer.endWidth = _board.CellSize * 0.16f;
+        _trailGlowRenderer.numCapVertices = 8;
+        _trailGlowRenderer.numCornerVertices = 8;
+        _trailGlowRenderer.sortingOrder = 10;
+        _trailGlowRenderer.positionCount = 0;
+        _trailGlowRenderer.enabled = false;
+        _trailGlowRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.2f), 0.22f, 0f);
+
         var trailObject = new GameObject(Faction + "_Trail");
         trailObject.transform.SetParent(transform.parent, false);
 
@@ -184,15 +215,14 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailRenderer.material = new Material(Shader.Find("Sprites/Default"));
         _trailRenderer.textureMode = LineTextureMode.Stretch;
         _trailRenderer.alignment = LineAlignment.TransformZ;
-        _trailRenderer.startWidth = _board.CellSize * 0.26f;
-        _trailRenderer.endWidth = _board.CellSize * 0.26f;
-        _trailRenderer.numCapVertices = 6;
-        _trailRenderer.numCornerVertices = 6;
-        _trailRenderer.startColor = color;
-        _trailRenderer.endColor = color;
+        _trailRenderer.startWidth = _board.CellSize * 0.24f;
+        _trailRenderer.endWidth = _board.CellSize * 0.06f;
+        _trailRenderer.numCapVertices = 8;
+        _trailRenderer.numCornerVertices = 8;
         _trailRenderer.sortingOrder = 12;
         _trailRenderer.positionCount = 0;
         _trailRenderer.enabled = false;
+        _trailRenderer.colorGradient = CreateTrailGradient(color, 0.95f, 0f);
     }
 
     private void UpdateTrailVisual()
@@ -234,6 +264,18 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         {
             _trailRenderer.SetPosition(i, _trailWorldPoints[i]);
         }
+
+        if (_trailGlowRenderer == null)
+        {
+            return;
+        }
+
+        _trailGlowRenderer.enabled = _trailWorldPoints.Count > 1;
+        _trailGlowRenderer.positionCount = _trailWorldPoints.Count;
+        for (var i = 0; i < _trailWorldPoints.Count; i++)
+        {
+            _trailGlowRenderer.SetPosition(i, _trailWorldPoints[i]);
+        }
     }
 
     private static Vector2 GetDefaultDirection(PaperFaction faction)
@@ -241,16 +283,132 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         return faction == PaperFaction.Player ? Vector2.right : Vector2.left;
     }
 
-    private static Sprite CreateSprite()
+    private void CreateEngineGlow(Color color)
     {
-        var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-        texture.SetPixel(0, 0, Color.white);
+        var glowObject = new GameObject(Faction + "_EngineGlow");
+        glowObject.transform.SetParent(transform, false);
+        glowObject.transform.localPosition = new Vector3(-0.38f, 0f, 0.02f);
+        glowObject.transform.localScale = Vector3.one * 0.75f;
+
+        _engineGlowRenderer = glowObject.AddComponent<SpriteRenderer>();
+        _engineGlowRenderer.sprite = _glowSprite;
+        _engineGlowRenderer.color = Color.Lerp(color, Color.white, 0.45f);
+        _engineGlowRenderer.sortingOrder = 19;
+    }
+
+    private void UpdateEngineGlow()
+    {
+        if (_engineGlowRenderer == null)
+        {
+            return;
+        }
+
+        var pulse = 0.78f + Mathf.Sin(Time.time * 20f + SpawnCell.x + SpawnCell.y) * 0.12f;
+        _engineGlowRenderer.transform.localScale = Vector3.one * pulse;
+        _engineGlowRenderer.color = new Color(
+            Mathf.Lerp(_shipColor.r, 1f, 0.35f),
+            Mathf.Lerp(_shipColor.g, 1f, 0.35f),
+            Mathf.Lerp(_shipColor.b, 1f, 0.35f),
+            0.78f);
+    }
+
+    private static Gradient CreateTrailGradient(Color baseColor, float startAlpha, float endAlpha)
+    {
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(Color.white, 0f),
+                new GradientColorKey(Color.Lerp(baseColor, Color.white, 0.35f), 0.14f),
+                new GradientColorKey(baseColor, 0.45f),
+                new GradientColorKey(baseColor, 1f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(startAlpha, 0f),
+                new GradientAlphaKey(startAlpha * 0.9f, 0.18f),
+                new GradientAlphaKey(startAlpha * 0.45f, 0.6f),
+                new GradientAlphaKey(endAlpha, 1f)
+            });
+        return gradient;
+    }
+
+    private static Sprite CreateShipSprite()
+    {
+        const int size = 48;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var clear = new Color(1f, 1f, 1f, 0f);
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        var white = Color.white;
+        for (var x = 16; x <= 41; x++)
+        {
+            var width = Mathf.RoundToInt(Mathf.Lerp(0f, 11f, (x - 16) / 25f));
+            for (var y = 24 - width; y <= 24 + width; y++)
+            {
+                texture.SetPixel(x, y, white);
+            }
+        }
+
+        for (var x = 8; x < 20; x++)
+        {
+            var width = Mathf.Max(2, 6 - Mathf.Abs(x - 14));
+            for (var y = 24 - width; y <= 24 + width; y++)
+            {
+                texture.SetPixel(x, y, white);
+            }
+        }
+
+        for (var x = 10; x <= 20; x++)
+        {
+            texture.SetPixel(x, 14 + (x / 3), white);
+            texture.SetPixel(x, 34 - (x / 3), white);
+        }
+
+        for (var x = 20; x <= 32; x++)
+        {
+            texture.SetPixel(x, 24, clear);
+        }
+
         texture.Apply();
         return Sprite.Create(
             texture,
-            new Rect(0f, 0f, 1f, 1f),
+            new Rect(0f, 0f, size, size),
             new Vector2(0.5f, 0.5f),
-            1f,
+            size,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateCircleSprite()
+    {
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var center = (size - 1) * 0.5f;
+        var radius = size * 0.44f;
+        var clear = new Color(1f, 1f, 1f, 0f);
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                var distance = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                var alpha = Mathf.Clamp01(1f - (distance / radius));
+                texture.SetPixel(x, y, alpha > 0f ? new Color(1f, 1f, 1f, alpha) : clear);
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
             0u,
             SpriteMeshType.FullRect);
     }

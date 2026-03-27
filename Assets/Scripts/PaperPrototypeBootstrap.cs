@@ -66,6 +66,6 @@ public sealed class PaperPrototypeBootstrap : MonoBehaviour
         Camera.main.orthographic = true;
         Camera.main.orthographicSize = 6.5f;
         Camera.main.transform.position = new Vector3(0f, 0f, -10f);
-        Camera.main.backgroundColor = new Color(0.07f, 0.08f, 0.11f, 1f);
+        Camera.main.backgroundColor = new Color(0.02f, 0.01f, 0.08f, 1f);
     }
 }

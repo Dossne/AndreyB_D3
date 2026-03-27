@@ -81,7 +81,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 var renderer = cellObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = _sprite;
                 renderer.drawMode = SpriteDrawMode.Sliced;
-                renderer.size = Vector2.one * (CellSize * 0.95f);
+                renderer.size = Vector2.one * (CellSize * 0.88f);
                 renderer.sortingOrder = 0;
 
                 var growthResourceObject = new GameObject("Growth Resource");
@@ -100,9 +100,9 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
                 var attackResourceRenderer = attackResourceObject.AddComponent<SpriteRenderer>();
                 attackResourceRenderer.sprite = _circleSprite;
-                attackResourceRenderer.color = new Color(0.96f, 0.18f, 0.16f, 0f);
+                attackResourceRenderer.color = new Color(1f, 0.18f, 0.65f, 0f);
                 attackResourceRenderer.sortingOrder = 2;
-                attackResourceObject.transform.localScale = Vector3.one * (CellSize * 0.42f);
+                attackResourceObject.transform.localScale = Vector3.one * (CellSize * 0.5f);
 
                 _cells[x, y] = new CellData
                 {
@@ -1126,23 +1126,30 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private void RefreshCell(Vector2Int cell)
     {
         var cellData = _cells[cell.x, cell.y];
-        cellData.Renderer.color = GetColor(
+        var baseColor = GetColor(
             _cells[cell.x, cell.y].Owner,
             _cells[cell.x, cell.y].IsBlocked,
             _cells[cell.x, cell.y].HasResource,
             _cells[cell.x, cell.y].HasAttackResource);
+        if (!cellData.IsBlocked && cellData.Owner == PaperFaction.Neutral && !cellData.HasResource && !cellData.HasAttackResource)
+        {
+            var band = ((cell.x + cell.y) & 1) == 0 ? 1.08f : 0.92f;
+            baseColor = new Color(baseColor.r * band, baseColor.g * band, Mathf.Min(1f, baseColor.b * 1.08f), 1f);
+        }
+
+        cellData.Renderer.color = baseColor;
 
         if (cellData.AttackResourceRenderer != null)
         {
             cellData.AttackResourceRenderer.color = cellData.HasAttackResource
-                ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
-                : new Color(0.96f, 0.18f, 0.16f, 0f);
+                ? new Color(1f, 0.18f, 0.65f, 0.95f)
+                : new Color(1f, 0.18f, 0.65f, 0f);
         }
 
         if (cellData.GrowthResourceRenderer != null)
         {
             cellData.GrowthResourceRenderer.color = cellData.HasResource && !cellData.IsBlocked
-                ? new Color(1f, 1f, 1f, 1f)
+                ? new Color(0.92f, 1f, 0.95f, 1f)
                 : new Color(1f, 1f, 1f, 0f);
         }
     }
@@ -1157,8 +1164,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         effectRenderer.size = Vector2.one;
         effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : CellSize * 0.86f);
         effectRenderer.color = isAttackResource
-            ? new Color(0.96f, 0.18f, 0.16f, 0.95f)
-            : new Color(1f, 1f, 1f, 1f);
+            ? new Color(1f, 0.18f, 0.65f, 0.95f)
+            : new Color(0.92f, 1f, 0.95f, 1f);
 
         StartCoroutine(AnimateResourceDisappear(effectRenderer, isAttackResource));
     }
@@ -1209,12 +1216,12 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         if (isBlocked)
         {
-            return new Color(0.28f, 0.3f, 0.34f, 1f);
+            return new Color(0.15f, 0.08f, 0.24f, 1f);
         }
 
         if (hasResource && faction == PaperFaction.Neutral)
         {
-            return new Color(0.12f, 0.14f, 0.17f, 1f);
+            return new Color(0.06f, 0.04f, 0.13f, 1f);
         }
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
@@ -1225,17 +1232,17 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.25f, 0.8f, 0.95f, 1f);
+                return new Color(0.12f, 0.92f, 1f, 1f);
             case PaperFaction.Enemy:
-                return new Color(0.98f, 0.45f, 0.2f, 1f);
+                return new Color(1f, 0.34f, 0.78f, 1f);
             case PaperFaction.EnemyTwo:
-                return new Color(0.95f, 0.28f, 0.62f, 1f);
+                return new Color(1f, 0.68f, 0.16f, 1f);
             case PaperFaction.EnemyThree:
-                return new Color(0.98f, 0.9f, 0.3f, 1f);
+                return new Color(0.7f, 0.45f, 1f, 1f);
             case PaperFaction.EnemyFour:
-                return new Color(0.56f, 0.82f, 0.34f, 1f);
+                return new Color(0.18f, 1f, 0.68f, 1f);
             default:
-                return new Color(0.12f, 0.14f, 0.17f, 1f);
+                return new Color(0.06f, 0.04f, 0.13f, 1f);
         }
     }
 

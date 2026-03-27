@@ -91,11 +91,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     public void Initialize(PaperPrototypeBoard board)
     {
         _board = board;
-        _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.35f, 1f, 1f, 1f));
-        CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.8f, 0.35f, 1f), EnemyAiStyle.Cautious);
-        CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.4f, 0.75f, 1f), EnemyAiStyle.Balanced);
-        CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(1f, 0.92f, 0.35f, 1f), EnemyAiStyle.Aggressive);
-        CreateEnemyIfActive("Enemy Four", PaperFaction.EnemyFour, new Color(0.62f, 0.9f, 0.38f, 1f), EnemyAiStyle.Opportunist);
+        _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(0.12f, 0.95f, 1f, 1f));
+        CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.34f, 0.78f, 1f), EnemyAiStyle.Cautious);
+        CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.68f, 0.16f, 1f), EnemyAiStyle.Balanced);
+        CreateEnemyIfActive("Enemy Three", PaperFaction.EnemyThree, new Color(0.7f, 0.45f, 1f, 1f), EnemyAiStyle.Aggressive);
+        CreateEnemyIfActive("Enemy Four", PaperFaction.EnemyFour, new Color(0.18f, 1f, 0.68f, 1f), EnemyAiStyle.Opportunist);
         CreateFrontierRoot();
         CreateRuntimeUi();
         CreateStatus();
@@ -380,14 +380,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         rectTransform.anchoredPosition = new Vector2(-36f, -36f);
 
         var image = buttonObject.AddComponent<Image>();
-        image.color = new Color(0.08f, 0.12f, 0.18f, 0.82f);
+        image.color = new Color(0.06f, 0.02f, 0.16f, 0.88f);
 
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
         button.onClick.AddListener(TogglePause);
 
         _pauseButtonIcon = CreateOverlayText("Pause Icon", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 44, "II");
-        _pauseButtonIcon.color = new Color(1f, 1f, 1f, 0.95f);
+        _pauseButtonIcon.color = new Color(0.95f, 0.94f, 1f, 0.98f);
     }
 
     private void CreatePauseOverlay(Transform parent)
@@ -402,10 +402,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         overlayRect.offsetMax = Vector2.zero;
 
         var overlayImage = _pauseOverlay.AddComponent<Image>();
-        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
+        overlayImage.color = new Color(0.01f, 0.01f, 0.07f, 0.82f);
 
         var title = CreateOverlayText("Pause Title", _pauseOverlay.transform, new Vector2(0f, 120f), new Vector2(640f, 120f), 56, "Pause");
-        title.color = Color.white;
+        title.color = new Color(0.98f, 0.96f, 1f, 1f);
 
         CreatePauseOverlayButton(_pauseOverlay.transform, "Resume Button", "Продолжить", new Vector2(0f, 10f), ResumeFromPause);
         CreatePauseOverlayButton(_pauseOverlay.transform, "Menu Button", "В меню", new Vector2(0f, -110f), ReturnToMainMenu);
@@ -422,14 +422,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         buttonRect.anchoredPosition = anchoredPosition;
 
         var buttonImage = buttonObject.AddComponent<Image>();
-        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
+        buttonImage.color = new Color(0.1f, 0.88f, 0.74f, 1f);
 
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
         button.onClick.AddListener(onClick);
 
         var buttonText = CreateOverlayText(objectName + " Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, label);
-        buttonText.color = Color.white;
+        buttonText.color = new Color(0.98f, 0.96f, 1f, 1f);
     }
 
     private void CreateFrontierRoot()
@@ -462,7 +462,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _status.characterSize = 0.08f;
         _status.anchor = TextAnchor.MiddleCenter;
         _status.alignment = TextAlignment.Center;
-        _status.color = Color.white;
+        _status.color = new Color(0.95f, 0.92f, 1f, 1f);
     }
 
     private void CreateResourceCounter()
@@ -476,17 +476,17 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _resourceCounter.characterSize = 0.08f;
         _resourceCounter.anchor = TextAnchor.UpperLeft;
         _resourceCounter.alignment = TextAlignment.Left;
-        _resourceCounter.color = new Color(0.45f, 0.95f, 0.35f, 1f);
+        _resourceCounter.color = new Color(0.16f, 1f, 0.8f, 1f);
     }
 
     private void CreateTerritoryPercentLabels()
     {
         var hudIndex = 0;
-        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.35f, 1f, 1f, 1f), hudIndex++);
-        CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.8f, 0.35f, 1f), hudIndex++);
-        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.4f, 0.75f, 1f), hudIndex++);
-        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(1f, 0.92f, 0.35f, 1f), hudIndex++);
-        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyFour, "Bot D %", new Color(0.62f, 0.9f, 0.38f, 1f), hudIndex++);
+        CreateTerritoryPercentLabel(PaperFaction.Player, "Player %", new Color(0.12f, 0.95f, 1f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.Enemy, "Bot A %", new Color(1f, 0.34f, 0.78f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyTwo, "Bot B %", new Color(1f, 0.68f, 0.16f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyThree, "Bot C %", new Color(0.7f, 0.45f, 1f, 1f), hudIndex++);
+        CreateTerritoryPercentLabelIfActive(PaperFaction.EnemyFour, "Bot D %", new Color(0.18f, 1f, 0.68f, 1f), hudIndex++);
     }
 
     private void CreateTerritoryPercentLabelIfActive(PaperFaction faction, string objectName, Color color, int hudIndex)
@@ -1016,10 +1016,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         overlayRect.offsetMax = Vector2.zero;
 
         var overlayImage = _victoryOverlay.AddComponent<Image>();
-        overlayImage.color = new Color(0.03f, 0.05f, 0.08f, 0.72f);
+        overlayImage.color = new Color(0.01f, 0.01f, 0.07f, 0.82f);
 
         var title = CreateOverlayText("Victory Title", _victoryOverlay.transform, new Vector2(0f, 90f), new Vector2(640f, 120f), 56, "Победа!");
-        title.color = Color.white;
+        title.color = new Color(0.98f, 0.96f, 1f, 1f);
 
         var buttonObject = new GameObject("Menu Button");
         buttonObject.transform.SetParent(_victoryOverlay.transform, false);
@@ -1029,14 +1029,14 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         buttonRect.anchoredPosition = new Vector2(0f, -20f);
 
         var buttonImage = buttonObject.AddComponent<Image>();
-        buttonImage.color = new Color(0.22f, 0.68f, 0.38f, 1f);
+        buttonImage.color = new Color(0.12f, 0.95f, 0.78f, 1f);
 
         var button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
         button.onClick.AddListener(ReturnToMainMenu);
 
         var buttonText = CreateOverlayText("Menu Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, "В меню");
-        buttonText.color = Color.white;
+        buttonText.color = new Color(0.98f, 0.96f, 1f, 1f);
 
         _victoryOverlay.SetActive(false);
     }
@@ -1291,7 +1291,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         text.characterSize = 0.07f;
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
-        text.color = Color.white;
+        text.color = new Color(0.98f, 0.96f, 1f, 1f);
         return text;
     }
 
@@ -1306,8 +1306,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             renderer.material = new Material(Shader.Find("Sprites/Default"));
             renderer.textureMode = LineTextureMode.Stretch;
             renderer.alignment = LineAlignment.TransformZ;
-            renderer.startWidth = _board.CellSize * 0.12f;
-            renderer.endWidth = _board.CellSize * 0.12f;
+            renderer.startWidth = _board.CellSize * 0.18f;
+            renderer.endWidth = _board.CellSize * 0.18f;
             renderer.numCapVertices = 4;
             renderer.sortingOrder = 18;
             renderer.positionCount = 2;
@@ -1320,10 +1320,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         if (firstFaction == PaperFaction.Player || secondFaction == PaperFaction.Player)
         {
-            return new Color(1f, 0.95f, 0.35f, 1f);
+            return new Color(1f, 0.2f, 0.72f, 1f);
         }
 
-        return new Color(1f, 0.55f, 0.25f, 1f);
+        return new Color(0.1f, 0.95f, 1f, 1f);
     }
 
     private void UpdateEliminations()
