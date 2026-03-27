@@ -540,7 +540,6 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             hudRootObject.transform.SetParent(_mainCamera.transform, false);
             hudRootObject.transform.localPosition = Vector3.zero;
-            hudRootObject.transform.localScale = Vector3.one * 0.35f;
         }
         else
         {
