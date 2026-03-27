@@ -176,7 +176,6 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     {
         var layerObject = new GameObject("Flyby Layer");
         layerObject.transform.SetParent(parent, false);
-        layerObject.transform.SetAsFirstSibling();
 
         var layerRect = layerObject.AddComponent<RectTransform>();
         layerRect.anchorMin = Vector2.zero;
