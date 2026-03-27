@@ -30,11 +30,19 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
+    private static Sprite _spaceNebulaSprite;
+    private static Sprite _spaceStarsFarSprite;
+    private static Sprite _spaceStarsNearSprite;
     private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
     private RectTransform _startButtonRect;
     private Text _selectionText;
+    private RectTransform _nebulaRect;
+    private RectTransform _starsFarRect;
+    private RectTransform _starsNearRect;
+    private Image _nebulaImage;
     private int _selectedLevel = 1;
     private bool _isLoading;
+    private float _backgroundTime;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterSceneBootstrap()
@@ -80,6 +88,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void Update()
     {
+        UpdateBackgroundAnimation();
+
         if (_isLoading || _startButtonRect == null)
         {
             return;
@@ -129,8 +139,48 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void CreateBackground(Transform parent)
     {
-        var glow = CreatePanel("Glow", parent, Vector2.zero, new Vector2(1600f, 820f), new Color(0.09f, 0.16f, 0.14f, 0.55f));
+        var backgroundRoot = new GameObject("Background Root");
+        backgroundRoot.transform.SetParent(parent, false);
+        backgroundRoot.transform.SetAsFirstSibling();
+
+        _nebulaRect = CreateBackgroundImage("Nebula", backgroundRoot.transform, GetSpaceNebulaSprite(), new Color(1f, 1f, 1f, 0.96f), new Vector2(2200f, 1500f), out _nebulaImage);
+        _starsFarRect = CreateBackgroundImage("Stars Far", backgroundRoot.transform, GetSpaceStarsFarSprite(), new Color(1f, 1f, 1f, 0.75f), new Vector2(2400f, 1600f), out _);
+        _starsNearRect = CreateBackgroundImage("Stars Near", backgroundRoot.transform, GetSpaceStarsNearSprite(), new Color(1f, 1f, 1f, 0.92f), new Vector2(2500f, 1700f), out _);
+
+        var glow = CreatePanel("Glow", parent, Vector2.zero, new Vector2(1600f, 820f), new Color(0.07f, 0.01f, 0.14f, 0.42f));
         glow.transform.SetAsFirstSibling();
+    }
+
+    private void UpdateBackgroundAnimation()
+    {
+        _backgroundTime += Time.unscaledDeltaTime;
+
+        if (_nebulaRect != null)
+        {
+            _nebulaRect.anchoredPosition = new Vector2(
+                Mathf.Sin(_backgroundTime * 0.11f) * 34f,
+                Mathf.Cos(_backgroundTime * 0.09f) * 22f);
+        }
+
+        if (_nebulaImage != null)
+        {
+            var pulse = 0.92f + Mathf.Sin(_backgroundTime * 0.35f) * 0.06f;
+            _nebulaImage.color = new Color(pulse, pulse, pulse, 0.96f);
+        }
+
+        if (_starsFarRect != null)
+        {
+            _starsFarRect.anchoredPosition = new Vector2(
+                Mathf.Repeat(_backgroundTime * 18f, 240f) - 120f,
+                Mathf.Sin(_backgroundTime * 0.18f) * 12f);
+        }
+
+        if (_starsNearRect != null)
+        {
+            _starsNearRect.anchoredPosition = new Vector2(
+                Mathf.Repeat(_backgroundTime * 34f, 320f) - 160f,
+                Mathf.Cos(_backgroundTime * 0.22f) * 18f);
+        }
     }
 
     private void CreateLevelMap(Transform parent)
@@ -341,6 +391,23 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         return image;
     }
 
+    private static RectTransform CreateBackgroundImage(string name, Transform parent, Sprite sprite, Color color, Vector2 size, out Image image)
+    {
+        var panelObject = new GameObject(name);
+        panelObject.transform.SetParent(parent, false);
+
+        var rect = panelObject.AddComponent<RectTransform>();
+        rect.sizeDelta = size;
+        rect.anchoredPosition = Vector2.zero;
+
+        image = panelObject.AddComponent<Image>();
+        image.sprite = sprite;
+        image.color = color;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        return rect;
+    }
+
     private static Sprite GetCircleSprite()
     {
         if (_circleSprite != null)
@@ -371,6 +438,120 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         texture.Apply();
         _circleSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         return _circleSprite;
+    }
+
+    private static Sprite GetSpaceNebulaSprite()
+    {
+        if (_spaceNebulaSprite != null)
+        {
+            return _spaceNebulaSprite;
+        }
+
+        _spaceNebulaSprite = CreateSpaceNebulaSprite(512);
+        return _spaceNebulaSprite;
+    }
+
+    private static Sprite GetSpaceStarsFarSprite()
+    {
+        if (_spaceStarsFarSprite != null)
+        {
+            return _spaceStarsFarSprite;
+        }
+
+        _spaceStarsFarSprite = CreateStarfieldSprite(512, 120, new Color(0.48f, 0.82f, 1f, 1f), 0.5f, 2);
+        return _spaceStarsFarSprite;
+    }
+
+    private static Sprite GetSpaceStarsNearSprite()
+    {
+        if (_spaceStarsNearSprite != null)
+        {
+            return _spaceStarsNearSprite;
+        }
+
+        _spaceStarsNearSprite = CreateStarfieldSprite(512, 84, new Color(1f, 0.52f, 0.92f, 1f), 0.9f, 4);
+        return _spaceStarsNearSprite;
+    }
+
+    private static Sprite CreateSpaceNebulaSprite(int size)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var center = new Vector2(size * 0.5f, size * 0.5f);
+
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                var uv = new Vector2(x / (float)size, y / (float)size);
+                var radial = Vector2.Distance(new Vector2(x, y), center) / (size * 0.6f);
+                var core = Mathf.Clamp01(1f - radial);
+                var noiseA = Mathf.PerlinNoise(uv.x * 3.4f + 0.3f, uv.y * 4.1f + 1.2f);
+                var noiseB = Mathf.PerlinNoise(uv.x * 7.1f + 2.4f, uv.y * 6.3f + 3.2f);
+                var density = Mathf.Clamp01(core * 0.52f + noiseA * 0.3f + noiseB * 0.18f);
+                var color = new Color(0.02f, 0.01f, 0.09f, 1f)
+                    + new Color(0.78f, 0.18f, 0.82f, 1f) * (density * 0.42f)
+                    + new Color(0.1f, 0.82f, 1f, 1f) * (noiseA * core * 0.28f)
+                    + new Color(0.34f, 0.18f, 0.86f, 1f) * (noiseB * 0.18f);
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateStarfieldSprite(int size, int starCount, Color starColor, float minAlpha, int maxRadius)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var clear = new Color(1f, 1f, 1f, 0f);
+
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        var previousState = Random.state;
+        Random.InitState(size + starCount * 11 + maxRadius * 43);
+        for (var i = 0; i < starCount; i++)
+        {
+            var px = Random.Range(8, size - 8);
+            var py = Random.Range(8, size - 8);
+            var radius = Random.Range(1, maxRadius + 1);
+            var alpha = Random.Range(minAlpha, 1f);
+
+            for (var ox = -radius; ox <= radius; ox++)
+            {
+                for (var oy = -radius; oy <= radius; oy++)
+                {
+                    var tx = px + ox;
+                    var ty = py + oy;
+                    if (tx < 0 || ty < 0 || tx >= size || ty >= size)
+                    {
+                        continue;
+                    }
+
+                    var distance = Mathf.Sqrt((ox * ox) + (oy * oy));
+                    if (distance > radius + 0.1f)
+                    {
+                        continue;
+                    }
+
+                    var falloff = 1f - Mathf.Clamp01(distance / Mathf.Max(1f, radius));
+                    var color = starColor;
+                    color.a = alpha * falloff;
+                    var previous = texture.GetPixel(tx, ty);
+                    texture.SetPixel(tx, ty, Color.Lerp(previous, color, color.a));
+                }
+            }
+        }
+
+        Random.state = previousState;
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect);
     }
 
     private static Text CreateText(string objectName, Transform parent, Vector2 anchoredPosition, Vector2 size, int fontSize, string content)
@@ -435,6 +616,6 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         Camera.main.orthographic = true;
         Camera.main.orthographicSize = 6.5f;
         Camera.main.transform.position = new Vector3(0f, 0f, -10f);
-        Camera.main.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 1f);
+        Camera.main.backgroundColor = new Color(0.02f, 0.01f, 0.08f, 1f);
     }
 }
