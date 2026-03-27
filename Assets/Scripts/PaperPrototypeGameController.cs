@@ -78,6 +78,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private readonly List<EnemyAiState> _enemyAiStates = new List<EnemyAiState>();
     private readonly List<LineRenderer> _frontierRenderers = new List<LineRenderer>();
     private readonly Dictionary<string, FrontierBattleState> _frontierBattles = new Dictionary<string, FrontierBattleState>();
+    private readonly Dictionary<string, Texture2D> _frontierStripeTextures = new Dictionary<string, Texture2D>();
     private readonly HashSet<PaperFaction> _eliminatedFactions = new HashSet<PaperFaction>();
     private Transform _frontierRoot;
     private int? _lastPlayerGrowthRow;
@@ -1135,10 +1136,18 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
             var segment = segments[i];
             renderer.enabled = true;
-            renderer.startColor = GetFrontierColor(segment.FirstFaction, segment.SecondFaction);
-            renderer.endColor = renderer.startColor;
-            renderer.SetPosition(0, segment.Start + new Vector3(0f, 0f, -0.2f));
-            renderer.SetPosition(1, segment.End + new Vector3(0f, 0f, -0.2f));
+            var startPosition = segment.Start + new Vector3(0f, 0f, -0.2f);
+            var endPosition = segment.End + new Vector3(0f, 0f, -0.2f);
+            renderer.startColor = Color.white;
+            renderer.endColor = Color.white;
+            renderer.SetPosition(0, startPosition);
+            renderer.SetPosition(1, endPosition);
+
+            var stripeTexture = GetFrontierStripeTexture(segment.FirstFaction, segment.SecondFaction);
+            renderer.material.mainTexture = stripeTexture;
+            renderer.material.mainTextureScale = new Vector2(
+                Mathf.Max(1f, Vector3.Distance(startPosition, endPosition) / Mathf.Max(0.0001f, _board.CellSize * 0.36f)),
+                1f);
         }
     }
 
@@ -1304,10 +1313,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
             var renderer = frontierSegmentObject.AddComponent<LineRenderer>();
             renderer.material = new Material(Shader.Find("Sprites/Default"));
-            renderer.textureMode = LineTextureMode.Stretch;
+            renderer.textureMode = LineTextureMode.Tile;
             renderer.alignment = LineAlignment.TransformZ;
-            renderer.startWidth = _board.CellSize * 0.18f;
-            renderer.endWidth = _board.CellSize * 0.18f;
+            renderer.startWidth = _board.CellSize * 0.22f;
+            renderer.endWidth = _board.CellSize * 0.22f;
             renderer.numCapVertices = 4;
             renderer.sortingOrder = 18;
             renderer.positionCount = 2;
@@ -1316,14 +1325,58 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
     }
 
-    private static Color GetFrontierColor(PaperFaction firstFaction, PaperFaction secondFaction)
+    private Texture2D GetFrontierStripeTexture(PaperFaction firstFaction, PaperFaction secondFaction)
     {
-        if (firstFaction == PaperFaction.Player || secondFaction == PaperFaction.Player)
+        var pair = SortPair(firstFaction, secondFaction);
+        var key = GetBattleKey(pair.FirstFaction, pair.SecondFaction);
+        if (_frontierStripeTextures.TryGetValue(key, out var texture))
         {
-            return new Color(1f, 0.2f, 0.72f, 1f);
+            return texture;
         }
 
-        return new Color(0.1f, 0.95f, 1f, 1f);
+        texture = CreateFrontierStripeTexture(GetFactionNeonColor(pair.FirstFaction), GetFactionNeonColor(pair.SecondFaction));
+        _frontierStripeTextures[key] = texture;
+        return texture;
+    }
+
+    private static Texture2D CreateFrontierStripeTexture(Color firstColor, Color secondColor)
+    {
+        const int width = 16;
+        const int height = 4;
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Repeat;
+        texture.filterMode = FilterMode.Point;
+
+        for (var x = 0; x < width; x++)
+        {
+            var color = x < (width / 2) ? firstColor : secondColor;
+            for (var y = 0; y < height; y++)
+            {
+                texture.SetPixel(x, y, color);
+            }
+        }
+
+        texture.Apply();
+        return texture;
+    }
+
+    private static Color GetFactionNeonColor(PaperFaction faction)
+    {
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return new Color(0.14f, 0.98f, 1f, 1f);
+            case PaperFaction.Enemy:
+                return new Color(1f, 0.24f, 0.78f, 1f);
+            case PaperFaction.EnemyTwo:
+                return new Color(1f, 0.68f, 0.18f, 1f);
+            case PaperFaction.EnemyThree:
+                return new Color(0.76f, 0.42f, 1f, 1f);
+            case PaperFaction.EnemyFour:
+                return new Color(0.18f, 1f, 0.66f, 1f);
+            default:
+                return Color.white;
+        }
     }
 
     private void UpdateEliminations()
