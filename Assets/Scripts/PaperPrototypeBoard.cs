@@ -45,12 +45,20 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private Sprite _sprite;
     private Sprite _growthResourceSprite;
     private Sprite _circleSprite;
+    private Sprite _spaceNebulaSprite;
+    private Sprite _spaceStarsFarSprite;
+    private Sprite _spaceStarsNearSprite;
     private readonly List<Vector2Int> _resourceGeneratorCells = new List<Vector2Int>();
     private readonly Dictionary<PaperFaction, Vector2Int> _spawnCells = new Dictionary<PaperFaction, Vector2Int>();
     private readonly HashSet<PaperFaction> _activeFactions = new HashSet<PaperFaction>();
     private float _resourceRespawnTimer;
     private bool _animateOwnershipChanges;
     private readonly List<SpriteRenderer> _resourceEffectPool = new List<SpriteRenderer>();
+    private Transform _backgroundRoot;
+    private SpriteRenderer _nebulaBackgroundRenderer;
+    private SpriteRenderer _starsFarRenderer;
+    private SpriteRenderer _starsNearRenderer;
+    private float _starfieldTime;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -67,8 +75,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         _sprite = CreateSprite();
         _growthResourceSprite = LoadGrowthResourceSprite();
         _circleSprite = CreateCircleSprite();
+        _spaceNebulaSprite = CreateSpaceNebulaSprite(512);
+        _spaceStarsFarSprite = CreateStarfieldSprite(512, 110, new Color(0.52f, 0.86f, 1f, 1f), 0.55f, 2);
+        _spaceStarsNearSprite = CreateStarfieldSprite(512, 75, new Color(1f, 0.56f, 0.92f, 1f), 1f, 4);
         _activeFactions.Clear();
         _spawnCells.Clear();
+
+        CreateBackgroundVisuals();
 
         for (var x = 0; x < Width; x++)
         {
@@ -123,6 +136,8 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private void Update()
     {
+        UpdateBackgroundAnimation();
+
         _resourceRespawnTimer += Time.deltaTime;
         if (_resourceRespawnTimer < ResourceRespawnInterval)
         {
@@ -131,6 +146,69 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
         _resourceRespawnTimer = 0f;
         RespawnResourcesRandomly();
+    }
+
+    private void CreateBackgroundVisuals()
+    {
+        _backgroundRoot = new GameObject("Space Background").transform;
+        _backgroundRoot.SetParent(transform, false);
+
+        _nebulaBackgroundRenderer = CreateBackgroundLayer("Nebula Layer", _spaceNebulaSprite, new Color(1f, 1f, 1f, 0.98f), -5, 1.42f);
+        _starsFarRenderer = CreateBackgroundLayer("Stars Far", _spaceStarsFarSprite, new Color(1f, 1f, 1f, 0.8f), -4, 1.58f);
+        _starsNearRenderer = CreateBackgroundLayer("Stars Near", _spaceStarsNearSprite, new Color(1f, 1f, 1f, 0.95f), -3, 1.7f);
+    }
+
+    private SpriteRenderer CreateBackgroundLayer(string layerName, Sprite sprite, Color color, int sortingOrder, float scaleMultiplier)
+    {
+        var layerObject = new GameObject(layerName);
+        layerObject.transform.SetParent(_backgroundRoot, false);
+        layerObject.transform.localPosition = new Vector3(0f, 0f, 0.9f);
+
+        var renderer = layerObject.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = color;
+        renderer.sortingOrder = sortingOrder;
+
+        var boardWidth = Width * CellSize;
+        var boardHeight = Height * CellSize;
+        layerObject.transform.localScale = new Vector3(boardWidth * scaleMultiplier, boardHeight * scaleMultiplier, 1f);
+        return renderer;
+    }
+
+    private void UpdateBackgroundAnimation()
+    {
+        if (_backgroundRoot == null)
+        {
+            return;
+        }
+
+        _starfieldTime += Time.deltaTime;
+
+        if (_nebulaBackgroundRenderer != null)
+        {
+            _nebulaBackgroundRenderer.transform.localPosition = new Vector3(
+                Mathf.Sin(_starfieldTime * 0.12f) * 0.12f,
+                Mathf.Cos(_starfieldTime * 0.1f) * 0.08f,
+                0.9f);
+            var nebulaPulse = 0.9f + Mathf.Sin(_starfieldTime * 0.35f) * 0.08f;
+            _nebulaBackgroundRenderer.color = new Color(nebulaPulse, nebulaPulse, nebulaPulse, 0.98f);
+        }
+
+        if (_starsFarRenderer != null)
+        {
+            _starsFarRenderer.transform.localPosition = new Vector3(
+                Mathf.Repeat(_starfieldTime * 0.1f, 1.2f) - 0.6f,
+                Mathf.Sin(_starfieldTime * 0.18f) * 0.05f,
+                0.92f);
+        }
+
+        if (_starsNearRenderer != null)
+        {
+            _starsNearRenderer.transform.localPosition = new Vector3(
+                Mathf.Repeat(_starfieldTime * 0.22f, 1.8f) - 0.9f,
+                Mathf.Cos(_starfieldTime * 0.24f) * 0.08f,
+                0.94f);
+        }
     }
 
     public bool Contains(Vector2Int cell)
@@ -1216,12 +1294,12 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     {
         if (isBlocked)
         {
-            return new Color(0.15f, 0.08f, 0.24f, 1f);
+            return new Color(0.28f, 0.08f, 0.38f, 0.88f);
         }
 
         if (hasResource && faction == PaperFaction.Neutral)
         {
-            return new Color(0.06f, 0.04f, 0.13f, 1f);
+            return new Color(0.04f, 0.03f, 0.11f, 0.16f);
         }
 
         if (hasAttackResource && faction != PaperFaction.Neutral)
@@ -1232,17 +1310,17 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         switch (faction)
         {
             case PaperFaction.Player:
-                return new Color(0.12f, 0.92f, 1f, 1f);
+                return new Color(0.12f, 0.92f, 1f, 0.34f);
             case PaperFaction.Enemy:
-                return new Color(1f, 0.34f, 0.78f, 1f);
+                return new Color(1f, 0.34f, 0.78f, 0.34f);
             case PaperFaction.EnemyTwo:
-                return new Color(1f, 0.68f, 0.16f, 1f);
+                return new Color(1f, 0.68f, 0.16f, 0.34f);
             case PaperFaction.EnemyThree:
-                return new Color(0.7f, 0.45f, 1f, 1f);
+                return new Color(0.7f, 0.45f, 1f, 0.34f);
             case PaperFaction.EnemyFour:
-                return new Color(0.18f, 1f, 0.68f, 1f);
+                return new Color(0.18f, 1f, 0.68f, 0.34f);
             default:
-                return new Color(0.06f, 0.04f, 0.13f, 1f);
+                return new Color(0.04f, 0.03f, 0.11f, 0.16f);
         }
     }
 
@@ -1315,5 +1393,89 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             size,
             0u,
             SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateSpaceNebulaSprite(int size)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var center = new Vector2(size * 0.5f, size * 0.5f);
+        var clear = new Color(0f, 0f, 0f, 0f);
+        var baseSpace = new Color(0.02f, 0.01f, 0.08f, 1f);
+
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                var uv = new Vector2(x / (float)size, y / (float)size);
+                var radial = Vector2.Distance(new Vector2(x, y), center) / (size * 0.6f);
+                var nebulaA = Mathf.Clamp01(1f - radial);
+                var noiseA = Mathf.PerlinNoise(uv.x * 3.8f + 0.2f, uv.y * 4.1f + 0.7f);
+                var noiseB = Mathf.PerlinNoise(uv.x * 7.2f + 3.4f, uv.y * 6.5f + 1.6f);
+                var cloud = Mathf.Clamp01(nebulaA * 0.55f + noiseA * 0.28f + noiseB * 0.17f);
+
+                var magenta = new Color(0.78f, 0.18f, 0.8f, 1f) * (cloud * 0.45f);
+                var cyan = new Color(0.08f, 0.8f, 1f, 1f) * (noiseA * nebulaA * 0.34f);
+                var violet = new Color(0.34f, 0.18f, 0.8f, 1f) * (noiseB * 0.22f);
+                var color = baseSpace + magenta + cyan + violet;
+                color.a = 1f;
+                texture.SetPixel(x, y, Color.Lerp(clear, color, Mathf.Clamp01(0.86f + cloud * 0.12f)));
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateStarfieldSprite(int size, int starCount, Color starColor, float minAlpha, int maxRadius)
+    {
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var clear = new Color(1f, 1f, 1f, 0f);
+
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        var previousState = Random.state;
+        Random.InitState(size + starCount + maxRadius * 97);
+        for (var i = 0; i < starCount; i++)
+        {
+            var px = Random.Range(8, size - 8);
+            var py = Random.Range(8, size - 8);
+            var radius = Random.Range(1, maxRadius + 1);
+            var alpha = Random.Range(minAlpha, 1f);
+
+            for (var ox = -radius; ox <= radius; ox++)
+            {
+                for (var oy = -radius; oy <= radius; oy++)
+                {
+                    var tx = px + ox;
+                    var ty = py + oy;
+                    if (tx < 0 || ty < 0 || tx >= size || ty >= size)
+                    {
+                        continue;
+                    }
+
+                    var distance = Mathf.Sqrt((ox * ox) + (oy * oy));
+                    if (distance > radius + 0.1f)
+                    {
+                        continue;
+                    }
+
+                    var falloff = 1f - Mathf.Clamp01(distance / Mathf.Max(1f, radius));
+                    var color = starColor;
+                    color.a = alpha * falloff;
+                    var previous = texture.GetPixel(tx, ty);
+                    texture.SetPixel(tx, ty, Color.Lerp(previous, color, color.a));
+                }
+            }
+        }
+
+        Random.state = previousState;
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0u, SpriteMeshType.FullRect);
     }
 }
