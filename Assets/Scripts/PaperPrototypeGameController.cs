@@ -1664,29 +1664,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private Vector2 ApplyEnemyTrailAvoidance(PaperPrototypeActor enemy, Vector2 targetDirection)
     {
-        var avoidance = Vector2.zero;
-        var radiusSqr = EnemyTrailAvoidanceRadius * EnemyTrailAvoidanceRadius;
-
-        AccumulateTrailAvoidance(enemy, _player, ref avoidance, radiusSqr);
-
-        for (var i = 0; i < _enemies.Count; i++)
-        {
-            var otherEnemy = _enemies[i];
-            if (!IsEnemyActive(otherEnemy) || otherEnemy == enemy)
-            {
-                continue;
-            }
-
-            AccumulateTrailAvoidance(enemy, otherEnemy, ref avoidance, radiusSqr);
-        }
-
-        if (avoidance.sqrMagnitude <= 0.0001f)
-        {
-            return targetDirection;
-        }
-
-        var blendedDirection = targetDirection.normalized + avoidance.normalized * EnemyTrailAvoidanceWeight;
-        return blendedDirection.sqrMagnitude > 0.0001f ? blendedDirection.normalized : targetDirection;
+        return targetDirection;
     }
 
     private void AccumulateTrailAvoidance(PaperPrototypeActor enemy, PaperPrototypeActor threatActor, ref Vector2 avoidance, float radiusSqr)
