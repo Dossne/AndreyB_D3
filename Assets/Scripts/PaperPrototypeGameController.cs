@@ -580,7 +580,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void Kill(PaperPrototypeActor actor)
     {
-        actor.Respawn();
+        if (actor == null || actor.IsRespawning)
+        {
+            return;
+        }
+
+        actor.BeginRespawnWithExplosion();
     }
 
     private void TryGrowTerritory(PaperPrototypeActor actor)

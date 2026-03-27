@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,6 +8,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float TurnSpeed = 540f;
     private const float TrailPointSpacing = 0.12f;
     private const float AttackMagnetRadius = 0.65f;
+    private const float DeathExplosionDuration = 0.42f;
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
@@ -19,15 +21,18 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private Sprite _glowSprite;
     private LineRenderer _trailRenderer;
     private LineRenderer _trailGlowRenderer;
+    private SpriteRenderer _shipRenderer;
     private SpriteRenderer _engineGlowRenderer;
     private Color _shipColor;
     private float _attackResourceCharge;
+    private bool _isRespawning;
 
     public PaperFaction Faction { get; private set; }
     public Vector2Int CurrentCell { get; private set; }
     public Vector2Int SpawnCell { get; private set; }
     public bool IsOutsideTerritory { get; private set; }
     public bool EnteredExistingTrailCell { get; private set; }
+    public bool IsRespawning => _isRespawning;
     public IReadOnlyList<Vector2Int> TrailCells => _trailCells;
     public int TrailLength => _trailCells.Count;
     public int CollectedResources { get; private set; }
@@ -47,10 +52,10 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _sprite = CreateShipSprite();
         _glowSprite = CreateCircleSprite();
 
-        var renderer = gameObject.AddComponent<SpriteRenderer>();
-        renderer.sprite = _sprite;
-        renderer.color = color;
-        renderer.sortingOrder = 20;
+        _shipRenderer = gameObject.AddComponent<SpriteRenderer>();
+        _shipRenderer.sprite = _sprite;
+        _shipRenderer.color = color;
+        _shipRenderer.sortingOrder = 20;
         transform.position = board.GetWorldPosition(spawnCell) + new Vector3(0f, 0f, -0.1f);
         transform.localScale = Vector3.one * (board.CellSize * 0.95f);
 
@@ -72,6 +77,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     public void Tick(float deltaTime)
     {
+        if (_isRespawning)
+        {
+            return;
+        }
+
         EnteredExistingTrailCell = false;
         UpdateVisualRotation();
         UpdateEngineGlow();
@@ -98,6 +108,26 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _moveDirection = GetDefaultDirection(Faction);
         UpdateVisualRotation(true);
         IsOutsideTerritory = false;
+        EnteredExistingTrailCell = false;
+        if (_shipRenderer != null)
+        {
+            _shipRenderer.enabled = true;
+        }
+
+        if (_engineGlowRenderer != null)
+        {
+            _engineGlowRenderer.enabled = true;
+        }
+    }
+
+    public void BeginRespawnWithExplosion()
+    {
+        if (_isRespawning)
+        {
+            return;
+        }
+
+        StartCoroutine(ExplodeAndRespawnCoroutine());
     }
 
     public bool HasTrailAt(Vector2Int cell)
@@ -310,6 +340,108 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             Mathf.Lerp(_shipColor.g, 1f, 0.35f),
             Mathf.Lerp(_shipColor.b, 1f, 0.35f),
             0.78f);
+    }
+
+    private IEnumerator ExplodeAndRespawnCoroutine()
+    {
+        _isRespawning = true;
+        var explosionPosition = transform.position;
+        ClearTrail();
+
+        if (_shipRenderer != null)
+        {
+            _shipRenderer.enabled = false;
+        }
+
+        if (_engineGlowRenderer != null)
+        {
+            _engineGlowRenderer.enabled = false;
+        }
+
+        var explosionRoot = new GameObject(Faction + "_Explosion");
+        explosionRoot.transform.SetParent(transform.parent, false);
+        explosionRoot.transform.position = explosionPosition + new Vector3(0f, 0f, -0.04f);
+
+        var flashRenderer = CreateExplosionPart(
+            explosionRoot.transform,
+            _glowSprite,
+            Color.Lerp(_shipColor, Color.white, 0.55f),
+            Vector3.zero,
+            Vector3.one * (_board.CellSize * 0.3f),
+            24);
+
+        var shards = new List<SpriteRenderer>();
+        var shardDirections = new List<Vector3>();
+        var shardScales = new List<Vector3>();
+        const int shardCount = 6;
+        for (var i = 0; i < shardCount; i++)
+        {
+            var angle = (360f / shardCount) * i + 12f;
+            var direction = Quaternion.Euler(0f, 0f, angle) * Vector3.right;
+            shardDirections.Add(direction);
+            var shardScale = Vector3.one * (_board.CellSize * (0.13f + (i % 2) * 0.035f));
+            shardScales.Add(shardScale);
+            shards.Add(CreateExplosionPart(
+                explosionRoot.transform,
+                _glowSprite,
+                Color.Lerp(_shipColor, Color.white, 0.32f),
+                direction * (_board.CellSize * 0.08f),
+                shardScale,
+                23));
+        }
+
+        var elapsed = 0f;
+        while (elapsed < DeathExplosionDuration)
+        {
+            elapsed += Time.deltaTime;
+            var progress = Mathf.Clamp01(elapsed / DeathExplosionDuration);
+            var flashAlpha = Mathf.Lerp(0.95f, 0f, progress);
+            if (flashRenderer != null)
+            {
+                flashRenderer.transform.localScale = Vector3.one * Mathf.Lerp(_board.CellSize * 0.3f, _board.CellSize * 1.35f, progress);
+                flashRenderer.color = new Color(1f, 1f, 1f, flashAlpha);
+            }
+
+            for (var i = 0; i < shards.Count; i++)
+            {
+                var shard = shards[i];
+                if (shard == null)
+                {
+                    continue;
+                }
+
+                shard.transform.localPosition = Vector3.Lerp(
+                    shardDirections[i] * (_board.CellSize * 0.08f),
+                    shardDirections[i] * (_board.CellSize * 0.82f),
+                    progress);
+                shard.transform.localScale = Vector3.Lerp(shardScales[i], shardScales[i] * 0.35f, progress);
+                shard.color = new Color(
+                    Mathf.Lerp(_shipColor.r, 1f, 0.28f),
+                    Mathf.Lerp(_shipColor.g, 1f, 0.28f),
+                    Mathf.Lerp(_shipColor.b, 1f, 0.28f),
+                    Mathf.Lerp(0.92f, 0f, progress));
+            }
+
+            yield return new WaitForEndOfFrame();
+        }
+
+        Destroy(explosionRoot);
+        Respawn();
+        _isRespawning = false;
+    }
+
+    private static SpriteRenderer CreateExplosionPart(Transform parent, Sprite sprite, Color color, Vector3 localPosition, Vector3 localScale, int sortingOrder)
+    {
+        var partObject = new GameObject("Explosion Part");
+        partObject.transform.SetParent(parent, false);
+        partObject.transform.localPosition = localPosition;
+        partObject.transform.localScale = localScale;
+
+        var renderer = partObject.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = color;
+        renderer.sortingOrder = sortingOrder;
+        return renderer;
     }
 
     private static Gradient CreateTrailGradient(Color baseColor, float startAlpha, float endAlpha)
