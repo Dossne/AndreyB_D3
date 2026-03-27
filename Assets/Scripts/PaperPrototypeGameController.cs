@@ -672,8 +672,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var title = CreateOverlayText("Pause Title", _pauseOverlay.transform, new Vector2(0f, 120f), new Vector2(640f, 120f), 56, "Pause");
         title.color = new Color(0.98f, 0.96f, 1f, 1f);
 
-        CreatePauseOverlayButton(_pauseOverlay.transform, "Resume Button", "Продолжить", new Vector2(0f, 10f), ResumeFromPause);
-        CreatePauseOverlayButton(_pauseOverlay.transform, "Menu Button", "В меню", new Vector2(0f, -110f), ReturnToMainMenu);
+        CreatePauseOverlayButton(_pauseOverlay.transform, "Resume Button", "Resume", new Vector2(0f, 10f), ResumeFromPause);
+        CreatePauseOverlayButton(_pauseOverlay.transform, "Menu Button", "Main Menu", new Vector2(0f, -110f), ReturnToMainMenu);
         _pauseOverlay.SetActive(false);
     }
 
@@ -1882,7 +1882,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         var overlayImage = _victoryOverlay.AddComponent<Image>();
         overlayImage.color = new Color(0.01f, 0.01f, 0.07f, 0.82f);
 
-        var title = CreateOverlayText("Victory Title", _victoryOverlay.transform, new Vector2(0f, 90f), new Vector2(640f, 120f), 56, "Победа!");
+        var title = CreateOverlayText("Victory Title", _victoryOverlay.transform, new Vector2(0f, 90f), new Vector2(640f, 120f), 56, "Victory!");
         title.color = new Color(0.98f, 0.96f, 1f, 1f);
 
         var buttonObject = new GameObject("Menu Button");
@@ -1899,7 +1899,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         button.targetGraphic = buttonImage;
         button.onClick.AddListener(ReturnToMainMenu);
 
-        var buttonText = CreateOverlayText("Menu Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, "В меню");
+        var buttonText = CreateOverlayText("Menu Label", buttonObject.transform, Vector2.zero, buttonRect.sizeDelta, 38, "Main Menu");
         buttonText.color = new Color(0.98f, 0.96f, 1f, 1f);
 
         _victoryOverlay.SetActive(false);
