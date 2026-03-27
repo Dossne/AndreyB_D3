@@ -22,6 +22,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private Vector2 _moveDirection;
     private Sprite _sprite;
     private Sprite _glowSprite;
+    private Sprite _noseSliceSprite;
     private LineRenderer _trailRenderer;
     private LineRenderer _trailGlowRenderer;
     private SpriteRenderer _shipRenderer;
@@ -55,6 +56,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _shipColor = color;
         _sprite = CreateShipSprite();
         _glowSprite = CreateCircleSprite();
+        _noseSliceSprite = CreateConeSprite();
 
         _shipRenderer = gameObject.AddComponent<SpriteRenderer>();
         _shipRenderer.sprite = _sprite;
@@ -361,7 +363,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         sliceObject.transform.localScale = new Vector3(0.34f, 0.18f, 1f);
 
         _noseSliceRenderer = sliceObject.AddComponent<SpriteRenderer>();
-        _noseSliceRenderer.sprite = _glowSprite;
+        _noseSliceRenderer.sprite = _noseSliceSprite;
         _noseSliceRenderer.color = NoseSliceColor;
         _noseSliceRenderer.sortingOrder = 21;
     }
@@ -630,6 +632,47 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             new Rect(0f, 0f, size, size),
             new Vector2(0.5f, 0.5f),
             size,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
+    private static Sprite CreateConeSprite()
+    {
+        const int width = 96;
+        const int height = 48;
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var centerY = (height - 1) * 0.5f;
+        var clear = new Color(1f, 1f, 1f, 0f);
+
+        for (var x = 0; x < width; x++)
+        {
+            var t = x / (float)(width - 1);
+            var halfWidth = Mathf.Lerp(height * 0.42f, height * 0.04f, t);
+            for (var y = 0; y < height; y++)
+            {
+                var distanceFromCenter = Mathf.Abs(y - centerY);
+                if (distanceFromCenter > halfWidth)
+                {
+                    texture.SetPixel(x, y, clear);
+                    continue;
+                }
+
+                var verticalFade = 1f - Mathf.Clamp01(distanceFromCenter / Mathf.Max(1f, halfWidth));
+                var horizontalFade = Mathf.Lerp(0.95f, 0.1f, t);
+                var alpha = verticalFade * horizontalFade;
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, width, height),
+            new Vector2(0f, 0.5f),
+            width,
             0u,
             SpriteMeshType.FullRect);
     }
