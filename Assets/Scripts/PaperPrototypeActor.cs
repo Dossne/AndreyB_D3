@@ -237,7 +237,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailGlowRenderer.sortingOrder = 10;
         _trailGlowRenderer.positionCount = 0;
         _trailGlowRenderer.enabled = false;
-        _trailGlowRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.58f), 0.52f, 0f);
+        _trailGlowRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.38f), 0.34f, 0f);
 
         var trailObject = new GameObject(Faction + "_Trail");
         trailObject.transform.SetParent(transform.parent, false);
@@ -253,7 +253,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailRenderer.sortingOrder = 12;
         _trailRenderer.positionCount = 0;
         _trailRenderer.enabled = false;
-        _trailRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.24f), 1f, 0f);
+        _trailRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.12f), 1f, 0f);
     }
 
     private void UpdateTrailVisual()
@@ -323,7 +323,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
         _engineGlowRenderer = glowObject.AddComponent<SpriteRenderer>();
         _engineGlowRenderer.sprite = _glowSprite;
-        _engineGlowRenderer.color = Color.Lerp(color, Color.white, 0.65f);
+        _engineGlowRenderer.color = Color.Lerp(color, Color.white, 0.45f);
         _engineGlowRenderer.sortingOrder = 19;
     }
 
@@ -334,13 +334,13 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             return;
         }
 
-        var pulse = 0.84f + Mathf.Sin(Time.time * 20f + SpawnCell.x + SpawnCell.y) * 0.14f;
+        var pulse = 0.78f + Mathf.Sin(Time.time * 20f + SpawnCell.x + SpawnCell.y) * 0.12f;
         _engineGlowRenderer.transform.localScale = Vector3.one * pulse;
         _engineGlowRenderer.color = new Color(
             Mathf.Lerp(_shipColor.r, 1f, 0.35f),
             Mathf.Lerp(_shipColor.g, 1f, 0.35f),
             Mathf.Lerp(_shipColor.b, 1f, 0.35f),
-            0.92f);
+            0.78f);
     }
 
     private IEnumerator ExplodeAndRespawnCoroutine()
