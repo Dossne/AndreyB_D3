@@ -46,6 +46,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private Sprite _sprite;
     private Sprite _growthResourceSprite;
     private Sprite _circleSprite;
+    private Sprite _baseSprite;
     private Sprite _spaceNebulaSprite;
     private Sprite _spaceStarsFarSprite;
     private Sprite _spaceStarsNearSprite;
@@ -59,6 +60,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private SpriteRenderer _nebulaBackgroundRenderer;
     private SpriteRenderer _starsFarRenderer;
     private SpriteRenderer _starsNearRenderer;
+    private SpriteRenderer _playerBaseRenderer;
     private float _starfieldTime;
 
     public int Width { get; private set; }
@@ -76,6 +78,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         _sprite = CreateSprite();
         _growthResourceSprite = LoadGrowthResourceSprite();
         _circleSprite = CreateCircleSprite();
+        _baseSprite = CreateBaseSprite();
         _spaceNebulaSprite = CreateSpaceNebulaSprite(512);
         _spaceStarsFarSprite = CreateStarfieldSprite(512, 110, new Color(0.52f, 0.86f, 1f, 1f), 0.55f, 2);
         _spaceStarsNearSprite = CreateStarfieldSprite(512, 75, new Color(1f, 0.56f, 0.92f, 1f), 1f, 4);
@@ -142,6 +145,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         ConfigureLevel(levelIndex);
+        CreatePlayerBaseMarker();
         SpawnInitialResources();
         RefreshAll();
         _animateOwnershipChanges = true;
@@ -186,6 +190,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         var boardHeight = Height * CellSize;
         layerObject.transform.localScale = new Vector3(boardWidth * scaleMultiplier, boardHeight * scaleMultiplier, 1f);
         return renderer;
+    }
+
+    private void CreatePlayerBaseMarker()
+    {
+        if (!_spawnCells.TryGetValue(PaperFaction.Player, out var spawnCell))
+        {
+            return;
+        }
+
+        var spawnRoot = _cells[spawnCell.x, spawnCell.y].RootTransform;
+        var baseObject = new GameObject("Player Base");
+        baseObject.transform.SetParent(spawnRoot, false);
+        baseObject.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+        baseObject.transform.localScale = Vector3.one * (CellSize * 0.95f);
+
+        _playerBaseRenderer = baseObject.AddComponent<SpriteRenderer>();
+        _playerBaseRenderer.sprite = _baseSprite;
+        _playerBaseRenderer.color = new Color(0.2f, 0.98f, 1f, 0.98f);
+        _playerBaseRenderer.sortingOrder = 1;
     }
 
     private void UpdateBackgroundAnimation()
@@ -1445,12 +1468,66 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             SpriteMeshType.FullRect);
     }
 
+    private static Sprite CreateBaseSprite()
+    {
+        const int size = 96;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var uv = new Vector2(
+                    ((x / (float)(size - 1)) * 2f) - 1f,
+                    ((y / (float)(size - 1)) * 2f) - 1f);
+
+                var outerRing = RingMask(uv, 0.78f, 0.16f);
+                var innerRing = RingMask(uv, 0.42f, 0.12f);
+                var core = DiamondMask(uv, new Vector2(0f, 0f), new Vector2(0.18f, 0.26f));
+                var leftWing = DiamondMask(uv, new Vector2(-0.36f, 0f), new Vector2(0.14f, 0.18f));
+                var rightWing = DiamondMask(uv, new Vector2(0.36f, 0f), new Vector2(0.14f, 0.18f));
+                var topNode = DiamondMask(uv, new Vector2(0f, 0.34f), new Vector2(0.1f, 0.14f));
+                var bottomNode = DiamondMask(uv, new Vector2(0f, -0.34f), new Vector2(0.1f, 0.14f));
+
+                var alpha = 0f;
+                alpha = Mathf.Max(alpha, outerRing * 0.9f);
+                alpha = Mathf.Max(alpha, innerRing * 0.75f);
+                alpha = Mathf.Max(alpha, core * 1f);
+                alpha = Mathf.Max(alpha, leftWing * 0.92f);
+                alpha = Mathf.Max(alpha, rightWing * 0.92f);
+                alpha = Mathf.Max(alpha, topNode * 0.88f);
+                alpha = Mathf.Max(alpha, bottomNode * 0.88f);
+
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+            }
+        }
+
+        texture.Apply();
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
+            0u,
+            SpriteMeshType.FullRect);
+    }
+
     private static float DiamondMask(Vector2 uv, Vector2 center, Vector2 size)
     {
         var dx = Mathf.Abs((uv.x - center.x) / Mathf.Max(0.0001f, size.x));
         var dy = Mathf.Abs((uv.y - center.y) / Mathf.Max(0.0001f, size.y));
         return Mathf.Clamp01(1f - (dx + dy));
     }
+
+    private static float RingMask(Vector2 uv, float radius, float thickness)
+    {
+        var distance = uv.magnitude;
+        var delta = Mathf.Abs(distance - radius);
+        return Mathf.Clamp01(1f - (delta / Mathf.Max(0.0001f, thickness)));
+    }
+
 
     private static Sprite CreateSpaceNebulaSprite(int size)
     {
