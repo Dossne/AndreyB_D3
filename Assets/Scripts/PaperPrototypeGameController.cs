@@ -22,9 +22,42 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         Opportunist
     }
 
+    private enum EnemyBrainState
+    {
+        SpawnRecovery,
+        SafeExpand,
+        GreedyExpand,
+        InterceptEnemyTrail,
+        EscapeReturnHome,
+        BorderPatrol,
+        OpportunisticSteal,
+        PanicEvasion
+    }
+
+    private struct EnemyPerception
+    {
+        public bool IsOutside;
+        public bool ImminentDanger;
+        public bool HasSafeReturn;
+        public bool HasInterceptWindow;
+        public float DistanceToHome;
+        public float DistanceToNearestEnemy;
+        public float DistanceToEnemyTrail;
+        public int NearbyEnemyCount;
+        public float RiskScore;
+        public float ExpandScore;
+        public float AttackScore;
+        public Vector2Int HomeCell;
+        public Vector2Int PatrolCell;
+        public Vector2Int ResourceCell;
+        public Vector2Int EnemyTrailCell;
+        public PaperFaction FocusEnemyFaction;
+    }
+
     private sealed class EnemyAiState
     {
         public EnemyAiStyle Style;
+        public EnemyBrainState BrainState;
         public EnemyAiPhase Phase;
         public Vector2Int TargetCell;
         public Vector2Int ExitCell;
@@ -34,6 +67,22 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public Vector2Int ResourceCell;
         public Vector3 LastWorldPosition;
         public float StuckTimer;
+        public float StateTimer;
+        public float DecisionTimer;
+        public float ReactionDelay;
+        public float MinStateDuration;
+        public float Aggression;
+        public float Bravery;
+        public float TerritoryGreed;
+        public float Unpredictability;
+        public float PlayerBias;
+        public float RiskScore;
+        public float AttackScore;
+        public float OpportunityScore;
+        public int PlannedTrailLength;
+        public int LoopSign;
+        public PaperFaction FocusEnemyFaction;
+        public TextMesh DebugText;
     }
 
     private sealed class FrontierBattleState
@@ -246,6 +295,41 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         actor.ResolveClosedLoop();
         TryGrowTerritory(actor);
+        if (actor != _player)
+        {
+            var aiState = GetEnemyAiState(actor);
+            if (aiState != null)
+            {
+                SetEnemyBrainState(aiState, EnemyBrainState.SpawnRecovery);
+                aiState.TargetCell = actor.SpawnCell;
+                aiState.ReturnCell = actor.SpawnCell;
+                aiState.ResourceCell = actor.SpawnCell;
+                aiState.PlannedTrailLength = 0;
+            }
+        }
+    }
+
+    public void OnActorRespawned(PaperPrototypeActor actor)
+    {
+        if (actor == null || actor == _player)
+        {
+            return;
+        }
+
+        var aiState = GetEnemyAiState(actor);
+        if (aiState == null)
+        {
+            return;
+        }
+
+        aiState.TargetCell = actor.SpawnCell;
+        aiState.ReturnCell = actor.SpawnCell;
+        aiState.ResourceCell = actor.SpawnCell;
+        aiState.PlannedTrailLength = 0;
+        aiState.LastWorldPosition = actor.transform.position;
+        aiState.StuckTimer = 0f;
+        aiState.DecisionTimer = 0f;
+        SetEnemyBrainState(aiState, EnemyBrainState.SpawnRecovery);
     }
 
     private void HandlePlayerInput()
@@ -365,13 +449,17 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         for (var i = 0; i < _enemies.Count; i++)
         {
             var enemy = _enemies[i];
-            if (!IsEnemyActive(enemy))
+            if (!IsEnemyActive(enemy) || enemy.IsRespawning)
             {
                 continue;
             }
 
             var aiState = _enemyAiStates[i];
             UpdateEnemyAi(enemy, aiState, deltaTime);
+            if (_board.IsBlocked(aiState.TargetCell))
+            {
+                aiState.TargetCell = enemy.SpawnCell;
+            }
 
             var direction = (Vector2)(_board.GetWorldPosition(aiState.TargetCell) - enemy.transform.position);
             direction = ApplyEnemyTrailAvoidance(enemy, direction);
@@ -395,18 +483,89 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         var enemy = CreateActor(actorName, faction, _board.GetSpawnCell(faction), color);
         _enemies.Add(enemy);
-        _enemyAiStates.Add(new EnemyAiState
+        var aiState = CreateEnemyAiState(enemy, style);
+        _enemyAiStates.Add(aiState);
+        _lastEnemyGrowthRows[faction] = null;
+    }
+
+    private EnemyAiState CreateEnemyAiState(PaperPrototypeActor enemy, EnemyAiStyle style)
+    {
+        var aiState = new EnemyAiState
         {
             Style = style,
+            BrainState = EnemyBrainState.SpawnRecovery,
             Phase = EnemyAiPhase.ReturnHome,
             TargetCell = enemy.SpawnCell,
             ExitCell = enemy.SpawnCell,
             SideCell = enemy.SpawnCell,
             ForwardCell = enemy.SpawnCell,
             ReturnCell = enemy.SpawnCell,
-            ResourceCell = enemy.SpawnCell
-        });
-        _lastEnemyGrowthRows[faction] = null;
+            ResourceCell = enemy.SpawnCell,
+            LastWorldPosition = enemy.transform.position,
+            LoopSign = Random.value < 0.5f ? -1 : 1
+        };
+
+        ApplyEnemyProfile(style, ref aiState);
+        aiState.DebugText = CreateEnemyDebugText(enemy);
+        return aiState;
+    }
+
+    private static void ApplyEnemyProfile(EnemyAiStyle style, ref EnemyAiState aiState)
+    {
+        switch (style)
+        {
+            case EnemyAiStyle.Cautious:
+                aiState.ReactionDelay = 0.28f;
+                aiState.MinStateDuration = 0.6f;
+                aiState.Aggression = 0.22f;
+                aiState.Bravery = 0.28f;
+                aiState.TerritoryGreed = 0.35f;
+                aiState.Unpredictability = 0.12f;
+                aiState.PlayerBias = 0.18f;
+                break;
+            case EnemyAiStyle.Aggressive:
+                aiState.ReactionDelay = 0.18f;
+                aiState.MinStateDuration = 0.5f;
+                aiState.Aggression = 0.8f;
+                aiState.Bravery = 0.72f;
+                aiState.TerritoryGreed = 0.48f;
+                aiState.Unpredictability = 0.2f;
+                aiState.PlayerBias = 0.42f;
+                break;
+            case EnemyAiStyle.Opportunist:
+                aiState.ReactionDelay = 0.22f;
+                aiState.MinStateDuration = 0.48f;
+                aiState.Aggression = 0.54f;
+                aiState.Bravery = 0.5f;
+                aiState.TerritoryGreed = 0.44f;
+                aiState.Unpredictability = 0.34f;
+                aiState.PlayerBias = 0.28f;
+                break;
+            default:
+                aiState.ReactionDelay = 0.24f;
+                aiState.MinStateDuration = 0.54f;
+                aiState.Aggression = 0.46f;
+                aiState.Bravery = 0.46f;
+                aiState.TerritoryGreed = 0.46f;
+                aiState.Unpredictability = 0.18f;
+                aiState.PlayerBias = 0.24f;
+                break;
+        }
+    }
+
+    private TextMesh CreateEnemyDebugText(PaperPrototypeActor enemy)
+    {
+        var debugObject = new GameObject(enemy.name + " AI Debug");
+        debugObject.transform.SetParent(enemy.transform, false);
+        debugObject.transform.localPosition = new Vector3(0f, 0.55f, -0.15f);
+
+        var debugText = debugObject.AddComponent<TextMesh>();
+        debugText.fontSize = 22;
+        debugText.characterSize = 0.045f;
+        debugText.anchor = TextAnchor.LowerCenter;
+        debugText.alignment = TextAlignment.Center;
+        debugText.color = new Color(0.96f, 0.96f, 1f, 0.88f);
+        return debugText;
     }
 
     private void CreateEnemyIfActive(string actorName, PaperFaction faction, Color color, EnemyAiStyle style)
@@ -691,70 +850,425 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void UpdateEnemyAi(PaperPrototypeActor enemy, EnemyAiState aiState, float deltaTime)
     {
+        aiState.StateTimer += deltaTime;
+        aiState.DecisionTimer += deltaTime;
         UpdateEnemyStuckState(enemy, aiState, deltaTime);
+        var perception = BuildEnemyPerception(enemy, aiState);
+        aiState.RiskScore = perception.RiskScore;
+        aiState.AttackScore = perception.AttackScore;
+        aiState.OpportunityScore = perception.ExpandScore;
+
+        if (perception.ImminentDanger)
+        {
+            SetEnemyBrainState(aiState, EnemyBrainState.PanicEvasion);
+        }
+        else if (enemy.IsOutsideTerritory && perception.RiskScore > GetEscapeThreshold(aiState))
+        {
+            SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
+        }
+        else if (aiState.DecisionTimer >= aiState.ReactionDelay)
+        {
+            DecideEnemyBrainState(enemy, aiState, perception);
+            aiState.DecisionTimer = 0f;
+        }
+
+        PlanEnemyTarget(enemy, aiState, perception);
         if (aiState.StuckTimer >= EnemyStuckReplanDelay)
         {
             RecoverEnemyFromStuck(enemy, aiState);
+            PlanEnemyTarget(enemy, aiState, BuildEnemyPerception(enemy, aiState));
+        }
+
+        UpdateEnemyDebugText(aiState);
+    }
+
+    private EnemyPerception BuildEnemyPerception(PaperPrototypeActor enemy, EnemyAiState aiState)
+    {
+        var perception = new EnemyPerception
+        {
+            IsOutside = enemy.IsOutsideTerritory,
+            DistanceToHome = 0f,
+            DistanceToNearestEnemy = 99f,
+            DistanceToEnemyTrail = 99f,
+            ResourceCell = enemy.CurrentCell,
+            PatrolCell = enemy.SpawnCell,
+            HomeCell = enemy.SpawnCell,
+            FocusEnemyFaction = PaperFaction.Neutral
+        };
+
+        if (_board.TryGetClosestTerritoryEdgeCell(enemy.Faction, enemy.CurrentCell, out var homeCell))
+        {
+            perception.HomeCell = homeCell;
+            perception.HasSafeReturn = true;
+            perception.DistanceToHome = ManhattanDistance(enemy.CurrentCell, homeCell);
+        }
+
+        var nearestEnemy = GetNearestRelevantEnemy(enemy, aiState.PlayerBias, out var nearestEnemyDistance);
+        if (nearestEnemy != null)
+        {
+            perception.DistanceToNearestEnemy = nearestEnemyDistance;
+            perception.FocusEnemyFaction = nearestEnemy.Faction;
+        }
+
+        if (TryFindEnemyTrailWindow(enemy, out var trailCell, out var trailOwner, out var trailDistance, out var enemyHomeDistance))
+        {
+            perception.HasInterceptWindow = trailDistance + GetProfileNoise(aiState) < enemyHomeDistance + aiState.Aggression * 1.5f;
+            perception.EnemyTrailCell = trailCell;
+            perception.DistanceToEnemyTrail = trailDistance;
+            perception.FocusEnemyFaction = trailOwner;
+            perception.AttackScore =
+                Mathf.Clamp01((enemyHomeDistance - trailDistance + 4f) / 8f) * (0.8f + aiState.Aggression) -
+                enemy.TrailLength * 0.08f;
+        }
+
+        if (_board.TryGetWeightedResourceCell(enemy.CurrentCell, _player.CurrentCell, 0.25f + aiState.PlayerBias, out var resourceCell))
+        {
+            perception.ResourceCell = resourceCell;
+        }
+        else
+        {
+            perception.ResourceCell = FindNeutralCellNearPlayer(enemy);
+        }
+
+        if (!_board.TryGetClosestTerritoryEdgeCell(enemy.Faction, perception.ResourceCell, out var patrolCell))
+        {
+            patrolCell = enemy.SpawnCell;
+        }
+
+        perception.PatrolCell = patrolCell;
+        perception.NearbyEnemyCount = CountEnemiesNear(enemy, 6f);
+        perception.ExpandScore =
+            Mathf.Clamp01((8f - perception.DistanceToNearestEnemy) * -0.08f + 0.7f) * (0.6f + aiState.TerritoryGreed) +
+            Mathf.Clamp01((4f - enemy.TrailLength) * 0.16f);
+
+        var enemyTrailPressure = Mathf.Clamp01((6f - perception.DistanceToEnemyTrail) / 6f);
+        var homeDistanceRisk = enemy.IsOutsideTerritory ? perception.DistanceToHome * 0.18f : perception.DistanceToHome * 0.08f;
+        var densityRisk = perception.NearbyEnemyCount * 0.55f;
+        var trailRisk = enemy.TrailLength * 0.28f;
+        perception.RiskScore = enemyTrailPressure * 2.4f + densityRisk + trailRisk + homeDistanceRisk - aiState.Bravery * 0.65f;
+        perception.ImminentDanger =
+            enemy.IsOutsideTerritory &&
+            (perception.DistanceToEnemyTrail <= 2f || (perception.DistanceToNearestEnemy <= 2.35f && enemy.TrailLength >= 2));
+        return perception;
+    }
+
+    private void DecideEnemyBrainState(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
+    {
+        if (aiState.StateTimer < aiState.MinStateDuration &&
+            aiState.BrainState != EnemyBrainState.PanicEvasion &&
+            aiState.BrainState != EnemyBrainState.EscapeReturnHome)
+        {
+            return;
+        }
+
+        if (aiState.BrainState == EnemyBrainState.SpawnRecovery && aiState.StateTimer < 0.9f)
+        {
+            return;
+        }
+
+        if (perception.ImminentDanger)
+        {
+            SetEnemyBrainState(aiState, EnemyBrainState.PanicEvasion);
+            return;
+        }
+
+        if (enemy.IsOutsideTerritory && perception.RiskScore > GetEscapeThreshold(aiState))
+        {
+            SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
+            return;
+        }
+
+        if (perception.HasInterceptWindow && perception.AttackScore > perception.ExpandScore + 0.15f)
+        {
+            SetEnemyBrainState(aiState, EnemyBrainState.InterceptEnemyTrail);
+            return;
+        }
+
+        var safeExpandUtility = 0.55f + aiState.TerritoryGreed * 0.4f - perception.RiskScore * 0.28f;
+        var greedyExpandUtility = 0.32f + aiState.TerritoryGreed * 0.72f + aiState.Bravery * 0.28f - perception.RiskScore * 0.42f;
+        var stealUtility = 0.18f + aiState.Unpredictability * 0.48f + aiState.PlayerBias * 0.22f - perception.RiskScore * 0.22f;
+        var patrolUtility = 0.24f + (perception.DistanceToNearestEnemy < 7f ? 0.22f : 0f) - enemy.TrailLength * 0.04f;
+
+        var bestState = EnemyBrainState.BorderPatrol;
+        var bestScore = patrolUtility;
+
+        if (safeExpandUtility > bestScore)
+        {
+            bestState = EnemyBrainState.SafeExpand;
+            bestScore = safeExpandUtility;
+        }
+
+        if (greedyExpandUtility > bestScore && perception.NearbyEnemyCount <= 1)
+        {
+            bestState = EnemyBrainState.GreedyExpand;
+            bestScore = greedyExpandUtility;
+        }
+
+        if (stealUtility > bestScore && perception.DistanceToNearestEnemy <= 8f)
+        {
+            bestState = EnemyBrainState.OpportunisticSteal;
+        }
+
+        SetEnemyBrainState(aiState, bestState);
+    }
+
+    private void PlanEnemyTarget(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
+    {
+        switch (aiState.BrainState)
+        {
+            case EnemyBrainState.SpawnRecovery:
+                aiState.TargetCell = perception.PatrolCell;
+                return;
+            case EnemyBrainState.PanicEvasion:
+            case EnemyBrainState.EscapeReturnHome:
+                aiState.TargetCell = perception.HomeCell;
+                aiState.ReturnCell = perception.HomeCell;
+                return;
+            case EnemyBrainState.InterceptEnemyTrail:
+                aiState.TargetCell = perception.HasInterceptWindow ? perception.EnemyTrailCell : perception.HomeCell;
+                aiState.ReturnCell = perception.HomeCell;
+                aiState.FocusEnemyFaction = perception.FocusEnemyFaction;
+                return;
+            case EnemyBrainState.BorderPatrol:
+                aiState.TargetCell = perception.PatrolCell;
+                aiState.ReturnCell = perception.PatrolCell;
+                return;
         }
 
         if (!enemy.IsOutsideTerritory)
         {
-            if (aiState.Phase != EnemyAiPhase.ExitTerritory
-                || aiState.TargetCell == enemy.CurrentCell
-                || _board.IsBlocked(aiState.TargetCell))
-            {
-                PlanEnemyRun(enemy, aiState);
-            }
-
+            PlanExpansionRun(enemy, aiState, perception);
             return;
         }
 
-        switch (aiState.Phase)
+        if (enemy.TrailLength >= aiState.PlannedTrailLength
+            || aiState.RiskScore > GetEscapeThreshold(aiState) - 0.25f
+            || IsNearCell(enemy.CurrentCell, aiState.ForwardCell, 1))
         {
-            case EnemyAiPhase.ExitTerritory:
-                if (enemy.TrailLength > 0 || IsNearCell(enemy.CurrentCell, aiState.ExitCell, 1))
-                {
-                    aiState.Phase = EnemyAiPhase.SweepSide;
-                    aiState.TargetCell = aiState.SideCell;
-                }
-                break;
-            case EnemyAiPhase.SweepSide:
-                if (IsNearCell(enemy.CurrentCell, aiState.SideCell, 1)
-                    || enemy.TrailLength >= Mathf.Max(2, GetPreferredTrailLength(aiState.Style) / 2))
-                {
-                    aiState.Phase = EnemyAiPhase.SweepForward;
-                    aiState.TargetCell = aiState.ForwardCell;
-                }
-                break;
-            case EnemyAiPhase.SweepForward:
-                if (IsNearCell(enemy.CurrentCell, aiState.ForwardCell, 1)
-                    || enemy.TrailLength >= GetPreferredTrailLength(aiState.Style))
-                {
-                    aiState.Phase = EnemyAiPhase.ReturnHome;
-                    UpdateEnemyReturnTarget(enemy, aiState);
-                    break;
-                }
-
-                if (!_board.HasResource(aiState.ResourceCell))
-                {
-                    if (_board.TryGetClosestResourceCell(enemy.CurrentCell, out var replacementResource))
-                    {
-                        aiState.ResourceCell = replacementResource;
-                        RefreshEnemyLoopRectangle(enemy, aiState);
-                        aiState.TargetCell = aiState.ForwardCell;
-                    }
-                    else
-                    {
-                        aiState.Phase = EnemyAiPhase.ReturnHome;
-                        UpdateEnemyReturnTarget(enemy, aiState);
-                    }
-                }
-
-                break;
-            default:
-                UpdateEnemyReturnTarget(enemy, aiState);
-                break;
+            SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
+            aiState.TargetCell = perception.HomeCell;
+            aiState.ReturnCell = perception.HomeCell;
+            return;
         }
+
+        aiState.TargetCell = aiState.ForwardCell;
+        aiState.ReturnCell = perception.HomeCell;
+    }
+
+    private void PlanExpansionRun(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
+    {
+        var resourceCell = perception.ResourceCell;
+        if (!_board.TryGetClosestTerritoryEdgeCell(enemy.Faction, resourceCell, out var edgeCell))
+        {
+            edgeCell = enemy.SpawnCell;
+        }
+
+        var outsideExitCell = edgeCell;
+        if (_board.TryGetAdjacentOpenCellToward(edgeCell, enemy.Faction, resourceCell, out var adjacentOpenCell))
+        {
+            outsideExitCell = adjacentOpenCell;
+        }
+
+        aiState.ExitCell = outsideExitCell;
+        aiState.ReturnCell = edgeCell;
+        aiState.ResourceCell = resourceCell;
+        aiState.TargetCell = outsideExitCell;
+        aiState.LoopSign = Random.value < (0.5f + aiState.Unpredictability * 0.2f) ? 1 : -1;
+        aiState.PlannedTrailLength = GetPlannedTrailLength(aiState, perception);
+        aiState.ForwardCell = BuildExpansionTarget(enemy, outsideExitCell, resourceCell, aiState);
+    }
+
+    private Vector2Int BuildExpansionTarget(PaperPrototypeActor enemy, Vector2Int exitCell, Vector2Int resourceCell, EnemyAiState aiState)
+    {
+        var travel = resourceCell - exitCell;
+        var side = Mathf.Abs(travel.x) >= Mathf.Abs(travel.y)
+            ? new Vector2Int(0, aiState.LoopSign)
+            : new Vector2Int(aiState.LoopSign, 0);
+        var forward = new Vector2Int(
+            travel.x == 0 ? 0 : (travel.x > 0 ? 1 : -1),
+            travel.y == 0 ? 0 : (travel.y > 0 ? 1 : -1));
+
+        var reach = Mathf.Max(2, aiState.PlannedTrailLength - 1);
+        var preferred = exitCell + side * Mathf.Max(1, reach / 2) + forward * reach;
+        return FindEnemyRunCell(enemy, preferred, resourceCell);
+    }
+
+    private static int GetPlannedTrailLength(EnemyAiState aiState, EnemyPerception perception)
+    {
+        var baseLength = 3 + Mathf.RoundToInt(aiState.TerritoryGreed * 4f + aiState.Bravery * 2f);
+        if (aiState.BrainState == EnemyBrainState.GreedyExpand)
+        {
+            baseLength += 2;
+        }
+
+        if (aiState.BrainState == EnemyBrainState.OpportunisticSteal)
+        {
+            baseLength = Mathf.Max(3, baseLength - 1);
+        }
+
+        if (perception.NearbyEnemyCount >= 2)
+        {
+            baseLength = Mathf.Max(3, baseLength - 2);
+        }
+
+        return Mathf.Clamp(baseLength, 3, 9);
+    }
+
+    private static float GetEscapeThreshold(EnemyAiState aiState)
+    {
+        return 2.2f - aiState.Bravery * 0.4f;
+    }
+
+    private void SetEnemyBrainState(EnemyAiState aiState, EnemyBrainState state)
+    {
+        if (aiState.BrainState == state)
+        {
+            return;
+        }
+
+        aiState.BrainState = state;
+        aiState.StateTimer = 0f;
+    }
+
+    private void UpdateEnemyDebugText(EnemyAiState aiState)
+    {
+        if (aiState.DebugText == null)
+        {
+            return;
+        }
+
+        aiState.DebugText.text =
+            aiState.BrainState + "\nR " + aiState.RiskScore.ToString("0.0") +
+            " A " + aiState.AttackScore.ToString("0.0");
+    }
+
+    private PaperPrototypeActor GetNearestRelevantEnemy(PaperPrototypeActor enemy, float playerBias, out float nearestDistance)
+    {
+        PaperPrototypeActor bestActor = null;
+        var bestScore = float.MaxValue;
+        nearestDistance = 99f;
+
+        if (_player != null && _player != enemy)
+        {
+            var playerDistance = ManhattanDistance(enemy.CurrentCell, _player.CurrentCell) - playerBias * 2f;
+            if (playerDistance < bestScore)
+            {
+                bestScore = playerDistance;
+                nearestDistance = ManhattanDistance(enemy.CurrentCell, _player.CurrentCell);
+                bestActor = _player;
+            }
+        }
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var other = _enemies[i];
+            if (!IsEnemyActive(other) || other == enemy)
+            {
+                continue;
+            }
+
+            var distance = ManhattanDistance(enemy.CurrentCell, other.CurrentCell);
+            if (distance >= bestScore)
+            {
+                continue;
+            }
+
+            bestScore = distance;
+            nearestDistance = distance;
+            bestActor = other;
+        }
+
+        return bestActor;
+    }
+
+    private bool TryFindEnemyTrailWindow(PaperPrototypeActor enemy, out Vector2Int trailCell, out PaperFaction trailOwner, out float trailDistance, out float enemyHomeDistance)
+    {
+        trailCell = enemy.CurrentCell;
+        trailOwner = PaperFaction.Neutral;
+        trailDistance = float.MaxValue;
+        enemyHomeDistance = 0f;
+        var found = false;
+
+        ScanTrailWindow(enemy, _player, ref found, ref trailCell, ref trailOwner, ref trailDistance, ref enemyHomeDistance);
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var other = _enemies[i];
+            if (!IsEnemyActive(other) || other == enemy)
+            {
+                continue;
+            }
+
+            ScanTrailWindow(enemy, other, ref found, ref trailCell, ref trailOwner, ref trailDistance, ref enemyHomeDistance);
+        }
+
+        return found;
+    }
+
+    private void ScanTrailWindow(PaperPrototypeActor enemy, PaperPrototypeActor target, ref bool found, ref Vector2Int trailCell, ref PaperFaction trailOwner, ref float trailDistance, ref float enemyHomeDistance)
+    {
+        if (target == null || target.TrailCells.Count == 0)
+        {
+            return;
+        }
+
+        var targetReturnDistance = 6f;
+        if (_board.TryGetClosestTerritoryEdgeCell(target.Faction, target.CurrentCell, out var targetHome))
+        {
+            targetReturnDistance = ManhattanDistance(target.CurrentCell, targetHome);
+        }
+
+        var trailCells = target.TrailCells;
+        for (var i = 0; i < trailCells.Count; i++)
+        {
+            var cell = trailCells[i];
+            var distance = ManhattanDistance(enemy.CurrentCell, cell);
+            if (distance >= trailDistance || distance > 10f)
+            {
+                continue;
+            }
+
+            found = true;
+            trailCell = cell;
+            trailOwner = target.Faction;
+            trailDistance = distance;
+            enemyHomeDistance = targetReturnDistance;
+        }
+    }
+
+    private int CountEnemiesNear(PaperPrototypeActor enemy, float radius)
+    {
+        var count = 0;
+        var radiusSqr = radius * radius;
+        if (_player != null && _player != enemy && (_player.transform.position - enemy.transform.position).sqrMagnitude <= radiusSqr)
+        {
+            count++;
+        }
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var other = _enemies[i];
+            if (!IsEnemyActive(other) || other == enemy)
+            {
+                continue;
+            }
+
+            if ((other.transform.position - enemy.transform.position).sqrMagnitude <= radiusSqr)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static float ManhattanDistance(Vector2Int a, Vector2Int b)
+    {
+        return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+    }
+
+    private static float GetProfileNoise(EnemyAiState aiState)
+    {
+        return Random.Range(-aiState.Unpredictability, aiState.Unpredictability);
     }
 
     private void PlanEnemyRun(PaperPrototypeActor enemy, EnemyAiState aiState)
@@ -929,36 +1443,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         aiState.StuckTimer = 0f;
         aiState.LastWorldPosition = enemy.transform.position;
-
-        if (!enemy.IsOutsideTerritory)
-        {
-            PlanEnemyRun(enemy, aiState);
-            return;
-        }
-
-        if (aiState.Phase == EnemyAiPhase.ExitTerritory)
-        {
-            aiState.Phase = EnemyAiPhase.SweepSide;
-            aiState.TargetCell = aiState.SideCell;
-            return;
-        }
-
-        if (aiState.Phase == EnemyAiPhase.SweepSide)
-        {
-            aiState.Phase = EnemyAiPhase.SweepForward;
-            aiState.TargetCell = aiState.ForwardCell;
-            return;
-        }
-
-        if (aiState.Phase == EnemyAiPhase.SweepForward)
-        {
-            aiState.Phase = EnemyAiPhase.ReturnHome;
-            UpdateEnemyReturnTarget(enemy, aiState);
-            return;
-        }
-
-        aiState.Phase = EnemyAiPhase.ReturnHome;
-        UpdateEnemyReturnTarget(enemy, aiState);
+        aiState.DecisionTimer = aiState.ReactionDelay;
+        aiState.LoopSign *= -1;
+        SetEnemyBrainState(aiState, enemy.IsOutsideTerritory ? EnemyBrainState.EscapeReturnHome : EnemyBrainState.BorderPatrol);
     }
 
     private Vector2 ApplyEnemyTrailAvoidance(PaperPrototypeActor enemy, Vector2 targetDirection)
@@ -1515,6 +2002,19 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             if (IsEnemyActive(_enemies[i]) && _enemies[i].Faction == faction)
             {
                 return _enemies[i];
+            }
+        }
+
+        return null;
+    }
+
+    private EnemyAiState GetEnemyAiState(PaperPrototypeActor actor)
+    {
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            if (_enemies[i] == actor)
+            {
+                return _enemyAiStates[i];
             }
         }
 

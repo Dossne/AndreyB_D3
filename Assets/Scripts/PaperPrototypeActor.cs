@@ -119,6 +119,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         {
             _engineGlowRenderer.enabled = true;
         }
+
+        _controller.OnActorRespawned(this);
     }
 
     public void BeginRespawnWithExplosion()
