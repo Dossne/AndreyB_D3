@@ -82,6 +82,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public int PlannedTrailLength;
         public int LoopSign;
         public PaperFaction FocusEnemyFaction;
+        public string LastMoveCandidate;
         public TextMesh DebugText;
     }
 
@@ -98,6 +99,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public PaperFaction FirstFaction;
         public PaperFaction SecondFaction;
         public Vector3 Center;
+    }
+
+    private struct EnemyMoveCandidate
+    {
+        public string Name;
+        public Vector2 Direction;
+        public float Score;
     }
 
     private const float InputDeadZone = 0.2f;
@@ -461,8 +469,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 aiState.TargetCell = enemy.SpawnCell;
             }
 
-            var direction = (Vector2)(_board.GetWorldPosition(aiState.TargetCell) - enemy.transform.position);
-            direction = ApplyEnemyTrailAvoidance(enemy, direction);
+            var perception = BuildEnemyPerception(enemy, aiState);
+            var direction = SelectEnemyMoveDirection(enemy, aiState, perception);
             if (direction.sqrMagnitude > 0.01f)
             {
                 enemy.SetMoveDirection(direction.normalized);
@@ -1139,7 +1147,205 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
         aiState.DebugText.text =
             aiState.BrainState + "\nR " + aiState.RiskScore.ToString("0.0") +
-            " A " + aiState.AttackScore.ToString("0.0");
+            " A " + aiState.AttackScore.ToString("0.0") +
+            "\nT " + aiState.TargetCell.x + "," + aiState.TargetCell.y +
+            "\nM " + aiState.LastMoveCandidate;
+    }
+
+    private Vector2 SelectEnemyMoveDirection(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
+    {
+        var targetDirection = ((Vector2)_board.GetWorldPosition(aiState.TargetCell) - (Vector2)enemy.transform.position).normalized;
+        if (targetDirection.sqrMagnitude <= 0.0001f)
+        {
+            targetDirection = ((Vector2)_board.GetWorldPosition(perception.HomeCell) - (Vector2)enemy.transform.position).normalized;
+        }
+
+        var currentDirection = (Vector2)enemy.transform.right;
+        if (currentDirection.sqrMagnitude <= 0.0001f)
+        {
+            currentDirection = targetDirection;
+        }
+
+        var leftDirection = Rotate(currentDirection, 42f);
+        var rightDirection = Rotate(currentDirection, -42f);
+        var homeDirection = ((Vector2)_board.GetWorldPosition(perception.HomeCell) - (Vector2)enemy.transform.position).normalized;
+        var interceptDirection = perception.HasInterceptWindow
+            ? ((Vector2)_board.GetWorldPosition(perception.EnemyTrailCell) - (Vector2)enemy.transform.position).normalized
+            : targetDirection;
+
+        var bestCandidate = EvaluateEnemyMoveCandidate(enemy, aiState, perception, "Target", targetDirection, 0.44f, 0.12f, 0.08f);
+        var leftCandidate = EvaluateEnemyMoveCandidate(enemy, aiState, perception, "Left", leftDirection, 0.26f, 0.18f, 0.12f);
+        var rightCandidate = EvaluateEnemyMoveCandidate(enemy, aiState, perception, "Right", rightDirection, 0.26f, 0.18f, 0.12f);
+        var homeCandidate = EvaluateEnemyMoveCandidate(enemy, aiState, perception, "Home", homeDirection, 0.32f, 0.35f, 0.1f);
+        var interceptCandidate = EvaluateEnemyMoveCandidate(enemy, aiState, perception, "Intercept", interceptDirection, 0.3f, 0.14f, 0.38f);
+
+        if (leftCandidate.Score > bestCandidate.Score)
+        {
+            bestCandidate = leftCandidate;
+        }
+
+        if (rightCandidate.Score > bestCandidate.Score)
+        {
+            bestCandidate = rightCandidate;
+        }
+
+        if (homeCandidate.Score > bestCandidate.Score)
+        {
+            bestCandidate = homeCandidate;
+        }
+
+        if (interceptCandidate.Score > bestCandidate.Score)
+        {
+            bestCandidate = interceptCandidate;
+        }
+
+        aiState.LastMoveCandidate = bestCandidate.Name;
+        return ApplyEnemyTrailAvoidance(enemy, bestCandidate.Direction);
+    }
+
+    private EnemyMoveCandidate EvaluateEnemyMoveCandidate(
+        PaperPrototypeActor enemy,
+        EnemyAiState aiState,
+        EnemyPerception perception,
+        string name,
+        Vector2 direction,
+        float targetBias,
+        float homeBias,
+        float attackBias)
+    {
+        if (direction.sqrMagnitude <= 0.0001f)
+        {
+            return new EnemyMoveCandidate { Name = name, Direction = Vector2.zero, Score = float.MinValue };
+        }
+
+        var previewWorld = _board.ClampWorld((Vector2)enemy.transform.position + direction.normalized * _board.CellSize * 1.3f);
+        var previewCell = _board.GetCellFromWorld(previewWorld);
+        var score = 0f;
+
+        if (_board.IsBlocked(previewCell))
+        {
+            score -= 50f;
+        }
+
+        if (enemy.IsOutsideTerritory && enemy.HasTrailAt(previewCell))
+        {
+            score -= 24f;
+        }
+
+        if (AnyHostileTrailAt(enemy, previewCell))
+        {
+            score -= 18f;
+        }
+
+        var distanceToTarget = ManhattanDistance(previewCell, aiState.TargetCell);
+        var distanceToHome = ManhattanDistance(previewCell, perception.HomeCell);
+        score -= distanceToTarget * targetBias;
+        score -= distanceToHome * (enemy.IsOutsideTerritory ? homeBias : homeBias * 0.35f);
+
+        if (perception.HasInterceptWindow)
+        {
+            score -= ManhattanDistance(previewCell, perception.EnemyTrailCell) * attackBias;
+        }
+
+        if (_board.GetOwner(previewCell) == enemy.Faction && aiState.BrainState == EnemyBrainState.BorderPatrol)
+        {
+            score += 1.2f;
+        }
+
+        if (_board.GetOwner(previewCell) == PaperFaction.Neutral &&
+            (aiState.BrainState == EnemyBrainState.SafeExpand || aiState.BrainState == EnemyBrainState.GreedyExpand || aiState.BrainState == EnemyBrainState.OpportunisticSteal))
+        {
+            score += 1.4f;
+        }
+
+        if (aiState.BrainState == EnemyBrainState.InterceptEnemyTrail && previewCell == perception.EnemyTrailCell)
+        {
+            score += 4f;
+        }
+
+        score -= GetCandidateDangerScore(enemy, previewCell) * (0.8f + aiState.RiskScore * 0.18f);
+        score += Random.Range(-aiState.Unpredictability, aiState.Unpredictability);
+        return new EnemyMoveCandidate { Name = name, Direction = direction.normalized, Score = score };
+    }
+
+    private float GetCandidateDangerScore(PaperPrototypeActor enemy, Vector2Int previewCell)
+    {
+        var danger = 0f;
+        if (_player != null && _player != enemy)
+        {
+            danger += EvaluateActorThreatAtCell(_player, previewCell);
+        }
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var other = _enemies[i];
+            if (!IsEnemyActive(other) || other == enemy)
+            {
+                continue;
+            }
+
+            danger += EvaluateActorThreatAtCell(other, previewCell);
+        }
+
+        return danger;
+    }
+
+    private float EvaluateActorThreatAtCell(PaperPrototypeActor actor, Vector2Int previewCell)
+    {
+        var danger = 0f;
+        var bodyDistance = ManhattanDistance(actor.CurrentCell, previewCell);
+        if (bodyDistance <= 2f)
+        {
+            danger += 1.6f - bodyDistance * 0.45f;
+        }
+
+        var trailCells = actor.TrailCells;
+        for (var i = 0; i < trailCells.Count; i++)
+        {
+            var trailDistance = ManhattanDistance(trailCells[i], previewCell);
+            if (trailDistance > 2f)
+            {
+                continue;
+            }
+
+            danger += 1.4f - trailDistance * 0.48f;
+        }
+
+        return danger;
+    }
+
+    private bool AnyHostileTrailAt(PaperPrototypeActor enemy, Vector2Int cell)
+    {
+        if (_player != null && _player != enemy && _player.HasTrailAt(cell))
+        {
+            return true;
+        }
+
+        for (var i = 0; i < _enemies.Count; i++)
+        {
+            var other = _enemies[i];
+            if (!IsEnemyActive(other) || other == enemy)
+            {
+                continue;
+            }
+
+            if (other.HasTrailAt(cell))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Vector2 Rotate(Vector2 direction, float degrees)
+    {
+        var radians = degrees * Mathf.Deg2Rad;
+        var sin = Mathf.Sin(radians);
+        var cos = Mathf.Cos(radians);
+        return new Vector2(
+            direction.x * cos - direction.y * sin,
+            direction.x * sin + direction.y * cos).normalized;
     }
 
     private PaperPrototypeActor GetNearestRelevantEnemy(PaperPrototypeActor enemy, float playerBias, out float nearestDistance)
