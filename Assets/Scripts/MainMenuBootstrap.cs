@@ -121,7 +121,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         EnsureEventSystem();
         CreateBackground(canvasObject.transform);
 
-        var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 350f), new Vector2(900f, 140f), 72, "Territory Game");
+        var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 350f), new Vector2(900f, 140f), 72, "Terra Adventure");
         title.alignment = TextAnchor.MiddleCenter;
         title.color = new Color(0.98f, 0.98f, 1f, 1f);
 
