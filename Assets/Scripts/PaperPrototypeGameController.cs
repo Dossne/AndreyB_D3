@@ -85,6 +85,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private readonly Dictionary<string, Texture2D> _frontierStripeTextures = new Dictionary<string, Texture2D>();
     private readonly HashSet<PaperFaction> _eliminatedFactions = new HashSet<PaperFaction>();
     private Transform _frontierRoot;
+    private Transform _cameraHudRoot;
     private int? _lastPlayerGrowthRow;
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
     private Vector2 _lastMouseScreenPosition;
@@ -104,6 +105,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         _board = board;
         _mainCamera = Camera.main;
+        CreateCameraHudRoot();
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(1f, 1f, 1f, 1f));
         CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.34f, 0.78f, 1f), EnemyAiStyle.Cautious);
         CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.68f, 0.16f, 1f), EnemyAiStyle.Balanced);
@@ -531,6 +533,22 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         _frontierRoot = frontierObject.transform;
     }
 
+    private void CreateCameraHudRoot()
+    {
+        var hudRootObject = new GameObject("Camera HUD");
+        if (_mainCamera != null)
+        {
+            hudRootObject.transform.SetParent(_mainCamera.transform, false);
+            hudRootObject.transform.localPosition = Vector3.zero;
+        }
+        else
+        {
+            hudRootObject.transform.SetParent(transform, false);
+        }
+
+        _cameraHudRoot = hudRootObject.transform;
+    }
+
     private static void EnsureEventSystem()
     {
         if (FindFirstObjectByType<EventSystem>() != null)
@@ -546,8 +564,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void CreateStatus()
     {
         var textObject = new GameObject("Status");
-        textObject.transform.SetParent(transform, false);
-        textObject.transform.position = new Vector3(0f, 6.9f, -1f);
+        textObject.transform.SetParent(_cameraHudRoot != null ? _cameraHudRoot : transform, false);
+        textObject.transform.localPosition = new Vector3(0f, 6.9f, 9f);
 
         _status = textObject.AddComponent<TextMesh>();
         _status.fontSize = 32;
@@ -560,8 +578,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void CreateResourceCounter()
     {
         var textObject = new GameObject("Resource Counter");
-        textObject.transform.SetParent(transform, false);
-        textObject.transform.position = new Vector3(-6.8f, 6.1f, -1f);
+        textObject.transform.SetParent(_cameraHudRoot != null ? _cameraHudRoot : transform, false);
+        textObject.transform.localPosition = new Vector3(-6.8f, 6.1f, 9f);
 
         _resourceCounter = textObject.AddComponent<TextMesh>();
         _resourceCounter.fontSize = 42;
@@ -594,8 +612,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void CreateTerritoryPercentLabel(PaperFaction faction, string objectName, Color color, int hudIndex)
     {
         var textObject = new GameObject(objectName);
-        textObject.transform.SetParent(transform, false);
-        textObject.transform.position = new Vector3(-10.0f, 4.8f - (hudIndex * 0.72f), -1f);
+        textObject.transform.SetParent(_cameraHudRoot != null ? _cameraHudRoot : transform, false);
+        textObject.transform.localPosition = new Vector3(-10.0f, 4.8f - (hudIndex * 0.72f), 9f);
 
         var text = textObject.AddComponent<TextMesh>();
         text.fontSize = 34;
