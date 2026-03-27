@@ -9,8 +9,10 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float TrailPointSpacing = 0.12f;
     private const float AttackMagnetRadius = 0.65f;
     private const float DeathExplosionDuration = 0.42f;
+    private const float ExplosionSoundVolume = 0.28f;
     private static readonly Color ExplosionFlashColor = new Color(1f, 0.95f, 0.78f, 1f);
     private static readonly Color ExplosionShardColor = new Color(1f, 0.56f, 0.18f, 1f);
+    private static AudioClip _explosionSoundClip;
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
     private readonly List<Vector3> _trailWorldPoints = new List<Vector3>();
@@ -364,6 +366,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         var explosionRoot = new GameObject(Faction + "_Explosion");
         explosionRoot.transform.SetParent(transform.parent, false);
         explosionRoot.transform.position = explosionPosition + new Vector3(0f, 0f, -0.04f);
+        PlayExplosionSound(explosionRoot.transform.position);
 
         var flashRenderer = CreateExplosionPart(
             explosionRoot.transform,
@@ -445,6 +448,45 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         renderer.color = color;
         renderer.sortingOrder = sortingOrder;
         return renderer;
+    }
+
+    private static void PlayExplosionSound(Vector3 position)
+    {
+        if (_explosionSoundClip == null)
+        {
+            _explosionSoundClip = CreateExplosionSoundClip();
+        }
+
+        if (_explosionSoundClip == null)
+        {
+            return;
+        }
+
+        AudioSource.PlayClipAtPoint(_explosionSoundClip, position, ExplosionSoundVolume);
+    }
+
+    private static AudioClip CreateExplosionSoundClip()
+    {
+        const int sampleRate = 22050;
+        const float duration = 0.2f;
+        var sampleCount = Mathf.CeilToInt(sampleRate * duration);
+        var samples = new float[sampleCount];
+
+        for (var i = 0; i < sampleCount; i++)
+        {
+            var t = i / (float)sampleRate;
+            var progress = i / (float)(sampleCount - 1);
+            var envelope = Mathf.Exp(-progress * 7.5f) * (1f - progress * 0.25f);
+            var pitchDrop = Mathf.Lerp(180f, 50f, progress);
+            var tone = Mathf.Sin(2f * Mathf.PI * pitchDrop * t) * 0.28f;
+            var noise = (Random.value * 2f - 1f) * 0.18f * (1f - progress);
+            var puff = Mathf.Sin(2f * Mathf.PI * 42f * t) * 0.22f * Mathf.Exp(-progress * 3.6f);
+            samples[i] = Mathf.Clamp(tone + noise + puff, -1f, 1f) * envelope;
+        }
+
+        var clip = AudioClip.Create("ShipExplosionPuh", sampleCount, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     private static Gradient CreateTrailGradient(Color baseColor, float startAlpha, float endAlpha)
