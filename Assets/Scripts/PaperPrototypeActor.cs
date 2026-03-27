@@ -9,6 +9,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float TrailPointSpacing = 0.12f;
     private const float AttackMagnetRadius = 0.65f;
     private const float DeathExplosionDuration = 0.42f;
+    private static readonly Color ExplosionFlashColor = new Color(1f, 0.95f, 0.78f, 1f);
+    private static readonly Color ExplosionShardColor = new Color(1f, 0.56f, 0.18f, 1f);
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
@@ -365,7 +367,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         var flashRenderer = CreateExplosionPart(
             explosionRoot.transform,
             _glowSprite,
-            Color.Lerp(_shipColor, Color.white, 0.55f),
+            ExplosionFlashColor,
             Vector3.zero,
             Vector3.one * (_board.CellSize * 0.3f),
             24);
@@ -384,7 +386,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             shards.Add(CreateExplosionPart(
                 explosionRoot.transform,
                 _glowSprite,
-                Color.Lerp(_shipColor, Color.white, 0.32f),
+                ExplosionShardColor,
                 direction * (_board.CellSize * 0.08f),
                 shardScale,
                 23));
@@ -416,9 +418,9 @@ public sealed class PaperPrototypeActor : MonoBehaviour
                     progress);
                 shard.transform.localScale = Vector3.Lerp(shardScales[i], shardScales[i] * 0.35f, progress);
                 shard.color = new Color(
-                    Mathf.Lerp(_shipColor.r, 1f, 0.28f),
-                    Mathf.Lerp(_shipColor.g, 1f, 0.28f),
-                    Mathf.Lerp(_shipColor.b, 1f, 0.28f),
+                    ExplosionShardColor.r,
+                    ExplosionShardColor.g,
+                    ExplosionShardColor.b,
                     Mathf.Lerp(0.92f, 0f, progress));
             }
 
