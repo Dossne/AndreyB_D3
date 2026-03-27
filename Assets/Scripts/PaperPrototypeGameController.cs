@@ -34,6 +34,13 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         PanicEvasion
     }
 
+    private enum ExpansionPattern
+    {
+        MicroLoop,
+        MediumHook,
+        WideSweep
+    }
+
     private struct EnemyPerception
     {
         public bool IsOutside;
@@ -84,6 +91,9 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public PaperFaction FocusEnemyFaction;
         public string LastMoveCandidate;
         public Vector2 SmoothedDirection;
+        public float OutsideTimer;
+        public float TargetLockTimer;
+        public ExpansionPattern Pattern;
         public TextMesh DebugText;
     }
 
@@ -314,6 +324,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 aiState.ReturnCell = actor.SpawnCell;
                 aiState.ResourceCell = actor.SpawnCell;
                 aiState.PlannedTrailLength = 0;
+                aiState.OutsideTimer = 0f;
+                aiState.TargetLockTimer = 0f;
             }
         }
     }
@@ -339,6 +351,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.StuckTimer = 0f;
         aiState.DecisionTimer = 0f;
         aiState.SmoothedDirection = Vector2.left;
+        aiState.OutsideTimer = 0f;
+        aiState.TargetLockTimer = 0f;
         SetEnemyBrainState(aiState, EnemyBrainState.SpawnRecovery);
     }
 
@@ -518,7 +532,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             ResourceCell = enemy.SpawnCell,
             LastWorldPosition = enemy.transform.position,
             LoopSign = Random.value < 0.5f ? -1 : 1,
-            SmoothedDirection = Vector2.left
+            SmoothedDirection = Vector2.left,
+            Pattern = ExpansionPattern.MicroLoop
         };
 
         ApplyEnemyProfile(style, ref aiState);
@@ -868,6 +883,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     {
         aiState.StateTimer += deltaTime;
         aiState.DecisionTimer += deltaTime;
+        aiState.TargetLockTimer = Mathf.Max(0f, aiState.TargetLockTimer - deltaTime);
+        aiState.OutsideTimer = enemy.IsOutsideTerritory ? aiState.OutsideTimer + deltaTime : 0f;
         UpdateEnemyStuckState(enemy, aiState, deltaTime);
         var perception = BuildEnemyPerception(enemy, aiState);
         aiState.RiskScore = perception.RiskScore;
@@ -878,11 +895,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         {
             SetEnemyBrainState(aiState, EnemyBrainState.PanicEvasion);
         }
-        else if (enemy.IsOutsideTerritory && perception.RiskScore > GetEscapeThreshold(aiState))
+        else if (enemy.IsOutsideTerritory && MustReturnHome(enemy, aiState, perception))
         {
             SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
         }
-        else if (aiState.DecisionTimer >= aiState.ReactionDelay)
+        else if (aiState.DecisionTimer >= aiState.ReactionDelay && aiState.TargetLockTimer <= 0f)
         {
             DecideEnemyBrainState(enemy, aiState, perception);
             aiState.DecisionTimer = 0f;
@@ -937,7 +954,11 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 enemy.TrailLength * 0.08f;
         }
 
-        if (_board.TryGetWeightedResourceCell(enemy.CurrentCell, _player.CurrentCell, 0.25f + aiState.PlayerBias, out var resourceCell))
+        if (enemy.IsOutsideTerritory)
+        {
+            perception.ResourceCell = aiState.ResourceCell == Vector2Int.zero ? enemy.CurrentCell : aiState.ResourceCell;
+        }
+        else if (_board.TryGetWeightedResourceCell(enemy.CurrentCell, _player.CurrentCell, 0.1f + aiState.PlayerBias * 0.35f, out var resourceCell))
         {
             perception.ResourceCell = resourceCell;
         }
@@ -988,7 +1009,17 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             return;
         }
 
-        if (enemy.IsOutsideTerritory && perception.RiskScore > GetEscapeThreshold(aiState))
+        if (enemy.IsOutsideTerritory)
+        {
+            if (MustReturnHome(enemy, aiState, perception))
+            {
+                SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
+            }
+
+            return;
+        }
+
+        if (perception.RiskScore > GetEscapeThreshold(aiState))
         {
             SetEnemyBrainState(aiState, EnemyBrainState.EscapeReturnHome);
             return;
@@ -1090,8 +1121,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.ResourceCell = resourceCell;
         aiState.TargetCell = outsideExitCell;
         aiState.LoopSign = Random.value < (0.5f + aiState.Unpredictability * 0.2f) ? 1 : -1;
+        aiState.Pattern = ChooseExpansionPattern(aiState, perception);
         aiState.PlannedTrailLength = GetPlannedTrailLength(aiState, perception);
         aiState.ForwardCell = BuildExpansionTarget(enemy, outsideExitCell, resourceCell, aiState);
+        aiState.TargetLockTimer = 1.0f;
     }
 
     private Vector2Int BuildExpansionTarget(PaperPrototypeActor enemy, Vector2Int exitCell, Vector2Int resourceCell, EnemyAiState aiState)
@@ -1104,17 +1137,49 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             travel.x == 0 ? 0 : (travel.x > 0 ? 1 : -1),
             travel.y == 0 ? 0 : (travel.y > 0 ? 1 : -1));
 
-        var reach = Mathf.Max(2, aiState.PlannedTrailLength - 1);
-        var preferred = exitCell + side * Mathf.Max(1, reach / 2) + forward * reach;
+        var sideDistance = 1;
+        var forwardDistance = 2;
+        switch (aiState.Pattern)
+        {
+            case ExpansionPattern.WideSweep:
+                sideDistance = 3;
+                forwardDistance = Mathf.Max(4, aiState.PlannedTrailLength);
+                break;
+            case ExpansionPattern.MediumHook:
+                sideDistance = 2;
+                forwardDistance = Mathf.Max(3, aiState.PlannedTrailLength - 1);
+                break;
+            default:
+                sideDistance = 1;
+                forwardDistance = Mathf.Max(2, aiState.PlannedTrailLength - 2);
+                break;
+        }
+
+        var preferred = exitCell + side * sideDistance + forward * forwardDistance;
         return FindEnemyRunCell(enemy, preferred, resourceCell);
+    }
+
+    private static ExpansionPattern ChooseExpansionPattern(EnemyAiState aiState, EnemyPerception perception)
+    {
+        if (perception.NearbyEnemyCount >= 2 || perception.DistanceToNearestEnemy < 5f)
+        {
+            return ExpansionPattern.MicroLoop;
+        }
+
+        if (aiState.BrainState == EnemyBrainState.GreedyExpand && aiState.Bravery > 0.55f && perception.DistanceToNearestEnemy > 8f)
+        {
+            return ExpansionPattern.WideSweep;
+        }
+
+        return ExpansionPattern.MediumHook;
     }
 
     private static int GetPlannedTrailLength(EnemyAiState aiState, EnemyPerception perception)
     {
-        var baseLength = 3 + Mathf.RoundToInt(aiState.TerritoryGreed * 4f + aiState.Bravery * 2f);
+        var baseLength = 3 + Mathf.RoundToInt(aiState.TerritoryGreed * 2.5f + aiState.Bravery * 1.2f);
         if (aiState.BrainState == EnemyBrainState.GreedyExpand)
         {
-            baseLength += 2;
+            baseLength += 1;
         }
 
         if (aiState.BrainState == EnemyBrainState.OpportunisticSteal)
@@ -1127,12 +1192,51 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             baseLength = Mathf.Max(3, baseLength - 2);
         }
 
-        return Mathf.Clamp(baseLength, 3, 9);
+        return Mathf.Clamp(baseLength, 3, 6);
     }
 
     private static float GetEscapeThreshold(EnemyAiState aiState)
     {
         return 2.2f - aiState.Bravery * 0.4f;
+    }
+
+    private static float GetMaxOutsideTime(EnemyAiState aiState)
+    {
+        switch (aiState.Style)
+        {
+            case EnemyAiStyle.Cautious:
+                return 1.4f;
+            case EnemyAiStyle.Aggressive:
+                return 2f;
+            case EnemyAiStyle.Opportunist:
+                return 1.8f;
+            default:
+                return 1.6f;
+        }
+    }
+
+    private static int GetMaxTrailLength(EnemyAiState aiState)
+    {
+        switch (aiState.Style)
+        {
+            case EnemyAiStyle.Cautious:
+                return 4;
+            case EnemyAiStyle.Aggressive:
+                return 6;
+            case EnemyAiStyle.Opportunist:
+                return 5;
+            default:
+                return 5;
+        }
+    }
+
+    private static bool MustReturnHome(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
+    {
+        return perception.RiskScore > GetEscapeThreshold(aiState)
+            || enemy.TrailLength >= GetMaxTrailLength(aiState)
+            || aiState.OutsideTimer >= GetMaxOutsideTime(aiState)
+            || perception.DistanceToHome >= 6f
+            || perception.DistanceToNearestEnemy <= 3.2f;
     }
 
     private void SetEnemyBrainState(EnemyAiState aiState, EnemyBrainState state)
@@ -1157,7 +1261,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             aiState.BrainState + "\nR " + aiState.RiskScore.ToString("0.0") +
             " A " + aiState.AttackScore.ToString("0.0") +
             "\nT " + aiState.TargetCell.x + "," + aiState.TargetCell.y +
-            "\nM " + aiState.LastMoveCandidate;
+            "\nM " + aiState.LastMoveCandidate +
+            "\nO " + aiState.OutsideTimer.ToString("0.0") + " L " + aiState.PlannedTrailLength;
     }
 
     private Vector2 SelectEnemyMoveDirection(PaperPrototypeActor enemy, EnemyAiState aiState, EnemyPerception perception)
