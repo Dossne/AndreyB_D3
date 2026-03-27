@@ -183,9 +183,9 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             var t = i / (float)segments;
             var point = Vector2.Lerp(start, end, t);
             point.y += Mathf.Sin((t + seed * 0.17f) * Mathf.PI * 2f) * 26f;
-            CreateRoadSegment(parent, previousPoint, point, new Color(0.08f, 1f, 0.92f, 0.22f), 28f);
-            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.36f, 0.78f, 0.85f), 14f);
-            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.9f, 0.58f, 0.95f), 6f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.34f, 0.12f, 0.42f), 22f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.62f, 0.12f, 0.9f), 12f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.94f, 0.72f, 0.98f), 5f);
             previousPoint = point;
         }
     }
