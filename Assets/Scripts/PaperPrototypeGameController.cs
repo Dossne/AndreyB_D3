@@ -596,6 +596,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         debugText.anchor = TextAnchor.LowerCenter;
         debugText.alignment = TextAlignment.Center;
         debugText.color = new Color(0.96f, 0.96f, 1f, 0.88f);
+        debugText.gameObject.SetActive(false);
         return debugText;
     }
 
