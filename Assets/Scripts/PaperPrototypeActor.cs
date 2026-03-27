@@ -11,6 +11,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float DeathExplosionDuration = 0.42f;
     private static readonly Color ExplosionFlashColor = new Color(1f, 0.95f, 0.78f, 1f);
     private static readonly Color ExplosionShardColor = new Color(1f, 0.56f, 0.18f, 1f);
+    private static readonly Color NoseSliceColor = new Color(0.95f, 0.98f, 1f, 0.72f);
 
     private readonly List<Vector2Int> _trailCells = new List<Vector2Int>();
     private readonly HashSet<Vector2Int> _trailLookup = new HashSet<Vector2Int>();
@@ -25,6 +26,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private LineRenderer _trailGlowRenderer;
     private SpriteRenderer _shipRenderer;
     private SpriteRenderer _engineGlowRenderer;
+    private SpriteRenderer _noseSliceRenderer;
     private Color _shipColor;
     private float _attackResourceCharge;
     private bool _isRespawning;
@@ -62,6 +64,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         transform.localScale = Vector3.one * (board.CellSize * 0.95f);
 
         CreateEngineGlow(color);
+        CreateNoseSlice();
 
         CreateTrailRenderer(color);
         UpdateVisualRotation(true);
@@ -87,6 +90,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         EnteredExistingTrailCell = false;
         UpdateVisualRotation();
         UpdateEngineGlow();
+        UpdateNoseSlice();
         var nextWorldPosition = ResolveMovement(deltaTime);
         transform.position = _board.ClampWorld(nextWorldPosition);
         CollectAttackResources();
@@ -119,6 +123,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         if (_engineGlowRenderer != null)
         {
             _engineGlowRenderer.enabled = true;
+        }
+
+        if (_noseSliceRenderer != null)
+        {
+            _noseSliceRenderer.enabled = true;
         }
     }
 
@@ -344,6 +353,36 @@ public sealed class PaperPrototypeActor : MonoBehaviour
             0.78f);
     }
 
+    private void CreateNoseSlice()
+    {
+        var sliceObject = new GameObject(Faction + "_NoseSlice");
+        sliceObject.transform.SetParent(transform, false);
+        sliceObject.transform.localPosition = new Vector3(0.54f, 0f, 0.015f);
+        sliceObject.transform.localScale = new Vector3(0.34f, 0.18f, 1f);
+
+        _noseSliceRenderer = sliceObject.AddComponent<SpriteRenderer>();
+        _noseSliceRenderer.sprite = _glowSprite;
+        _noseSliceRenderer.color = NoseSliceColor;
+        _noseSliceRenderer.sortingOrder = 21;
+    }
+
+    private void UpdateNoseSlice()
+    {
+        if (_noseSliceRenderer == null)
+        {
+            return;
+        }
+
+        var pulse = 0.86f + Mathf.Sin(Time.time * 18f) * 0.14f;
+        var stretch = 1.02f + Mathf.Sin(Time.time * 12f + 0.5f) * 0.18f;
+        _noseSliceRenderer.transform.localScale = new Vector3(0.34f * stretch, 0.18f * pulse, 1f);
+        _noseSliceRenderer.color = new Color(
+            NoseSliceColor.r,
+            NoseSliceColor.g,
+            NoseSliceColor.b,
+            0.62f + Mathf.Sin(Time.time * 14f) * 0.1f);
+    }
+
     private IEnumerator ExplodeAndRespawnCoroutine()
     {
         _isRespawning = true;
@@ -358,6 +397,11 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         if (_engineGlowRenderer != null)
         {
             _engineGlowRenderer.enabled = false;
+        }
+
+        if (_noseSliceRenderer != null)
+        {
+            _noseSliceRenderer.enabled = false;
         }
 
         var explosionRoot = new GameObject(Faction + "_Explosion");
