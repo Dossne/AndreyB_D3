@@ -160,9 +160,6 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             CreateLevelNode(mapRect, i + 1, LevelNodePositions[i]);
         }
 
-        _selectionText = CreateText("Selection", mapRect, new Vector2(0f, -210f), new Vector2(700f, 60f), 30, string.Empty);
-        _selectionText.alignment = TextAnchor.MiddleCenter;
-        _selectionText.color = new Color(1f, 0.82f, 0.2f, 1f);
     }
 
     private void DrawRoads(RectTransform parent)
@@ -281,11 +278,6 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void RefreshSelectedLevelUi()
     {
-        if (_selectionText != null)
-        {
-            _selectionText.text = "Selected Level " + _selectedLevel;
-        }
-
         foreach (var entry in _levelNodeViews)
         {
             var isSelected = entry.Key == _selectedLevel;
