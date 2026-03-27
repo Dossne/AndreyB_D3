@@ -83,6 +83,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public int LoopSign;
         public PaperFaction FocusEnemyFaction;
         public string LastMoveCandidate;
+        public Vector2 SmoothedDirection;
         public TextMesh DebugText;
     }
 
@@ -337,6 +338,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.LastWorldPosition = actor.transform.position;
         aiState.StuckTimer = 0f;
         aiState.DecisionTimer = 0f;
+        aiState.SmoothedDirection = Vector2.left;
         SetEnemyBrainState(aiState, EnemyBrainState.SpawnRecovery);
     }
 
@@ -470,10 +472,15 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             }
 
             var perception = BuildEnemyPerception(enemy, aiState);
-            var direction = SelectEnemyMoveDirection(enemy, aiState, perception);
-            if (direction.sqrMagnitude > 0.01f)
+            var desiredDirection = SelectEnemyMoveDirection(enemy, aiState, perception);
+            if (desiredDirection.sqrMagnitude > 0.01f)
             {
-                enemy.SetMoveDirection(direction.normalized);
+                var steeringBlend = 1f - Mathf.Exp(-(5f + aiState.Bravery * 2.5f) * deltaTime);
+                aiState.SmoothedDirection = Vector2.Lerp(aiState.SmoothedDirection, desiredDirection.normalized, steeringBlend);
+                if (aiState.SmoothedDirection.sqrMagnitude > 0.0001f)
+                {
+                    enemy.SetMoveDirection(aiState.SmoothedDirection.normalized);
+                }
             }
         }
     }
@@ -510,7 +517,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             ReturnCell = enemy.SpawnCell,
             ResourceCell = enemy.SpawnCell,
             LastWorldPosition = enemy.transform.position,
-            LoopSign = Random.value < 0.5f ? -1 : 1
+            LoopSign = Random.value < 0.5f ? -1 : 1,
+            SmoothedDirection = Vector2.left
         };
 
         ApplyEnemyProfile(style, ref aiState);
