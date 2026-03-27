@@ -26,6 +26,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         public bool HasAttackResource;
         public Transform RootTransform;
         public SpriteRenderer Renderer;
+        public SpriteRenderer GrowthResourceBackgroundRenderer;
         public SpriteRenderer GrowthResourceRenderer;
         public SpriteRenderer AttackResourceRenderer;
         public Coroutine OwnershipAnimation;
@@ -97,6 +98,17 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 renderer.size = Vector2.one * (CellSize * 0.88f);
                 renderer.sortingOrder = 0;
 
+                var growthResourceBackgroundObject = new GameObject("Growth Resource Background");
+                growthResourceBackgroundObject.transform.SetParent(cellObject.transform, false);
+                growthResourceBackgroundObject.transform.localPosition = new Vector3(0f, 0f, -0.012f);
+
+                var growthResourceBackgroundRenderer = growthResourceBackgroundObject.AddComponent<SpriteRenderer>();
+                growthResourceBackgroundRenderer.sprite = _sprite;
+                growthResourceBackgroundRenderer.drawMode = SpriteDrawMode.Sliced;
+                growthResourceBackgroundRenderer.size = Vector2.one * (CellSize * 0.88f);
+                growthResourceBackgroundRenderer.color = new Color(0f, 0f, 0f, 0f);
+                growthResourceBackgroundRenderer.sortingOrder = 1;
+
                 var growthResourceObject = new GameObject("Growth Resource");
                 growthResourceObject.transform.SetParent(cellObject.transform, false);
                 growthResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.015f);
@@ -104,7 +116,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 var growthResourceRenderer = growthResourceObject.AddComponent<SpriteRenderer>();
                 growthResourceRenderer.sprite = _growthResourceSprite;
                 growthResourceRenderer.color = new Color(1f, 1f, 1f, 0f);
-                growthResourceRenderer.sortingOrder = 1;
+                growthResourceRenderer.sortingOrder = 2;
                 growthResourceObject.transform.localScale = Vector3.one * (CellSize * 0.86f);
 
                 var attackResourceObject = new GameObject("Attack Resource");
@@ -122,6 +134,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                     Owner = PaperFaction.Neutral,
                     RootTransform = cellObject.transform,
                     Renderer = renderer,
+                    GrowthResourceBackgroundRenderer = growthResourceBackgroundRenderer,
                     GrowthResourceRenderer = growthResourceRenderer,
                     AttackResourceRenderer = attackResourceRenderer
                 };
@@ -1216,6 +1229,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         cellData.Renderer.color = baseColor;
+
+        if (cellData.GrowthResourceBackgroundRenderer != null)
+        {
+            cellData.GrowthResourceBackgroundRenderer.color = cellData.HasResource && !cellData.IsBlocked
+                ? new Color(0f, 0f, 0f, 0.92f)
+                : new Color(0f, 0f, 0f, 0f);
+        }
 
         if (cellData.AttackResourceRenderer != null)
         {
