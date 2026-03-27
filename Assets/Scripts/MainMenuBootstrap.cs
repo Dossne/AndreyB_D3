@@ -37,7 +37,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private Text _selectionText;
     private int _selectedLevel = 1;
     private bool _isLoading;
-    private const float SelectedNodeScale = 1.18f;
+    private const float SelectedNodeScale = 1.32f;
     private const float NodeScaleLerpSpeed = 10f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -344,7 +344,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         switch (levelNumber)
         {
             case 1:
-                return new Color(1f, 1f, 1f, 1f);
+                return new Color(0.18f, 0.92f, 1f, 1f);
             case 2:
                 return new Color(1f, 0.14f, 0.72f, 1f);
             case 3:
