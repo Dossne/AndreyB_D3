@@ -117,11 +117,11 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
         var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 350f), new Vector2(900f, 140f), 72, "Territory Game");
         title.alignment = TextAnchor.MiddleCenter;
-        title.color = Color.white;
+        title.color = new Color(0.98f, 0.98f, 1f, 1f);
 
         var subtitle = CreateText("Subtitle", canvasObject.transform, new Vector2(0f, 260f), new Vector2(900f, 80f), 28, "Choose a route and launch the next clash");
         subtitle.alignment = TextAnchor.MiddleCenter;
-        subtitle.color = new Color(0.8f, 0.85f, 0.9f, 1f);
+        subtitle.color = new Color(0.32f, 1f, 0.86f, 1f);
 
         CreateLevelMap(canvasObject.transform);
         CreateStartButton(canvasObject.transform);
@@ -129,8 +129,14 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void CreateBackground(Transform parent)
     {
-        var glow = CreatePanel("Glow", parent, Vector2.zero, new Vector2(1600f, 820f), new Color(0.09f, 0.16f, 0.14f, 0.55f));
-        glow.transform.SetAsFirstSibling();
+        var backplate = CreatePanel("Backplate", parent, Vector2.zero, new Vector2(2200f, 1400f), Color.black);
+        backplate.transform.SetAsFirstSibling();
+
+        var gridGlow = CreatePanel("Grid Glow", parent, new Vector2(0f, 20f), new Vector2(1450f, 560f), new Color(0.04f, 0.02f, 0.1f, 1f));
+        gridGlow.transform.SetAsFirstSibling();
+
+        var selectionGlow = CreatePanel("Selection Glow", parent, new Vector2(0f, -10f), new Vector2(1520f, 640f), new Color(0.1f, 0.02f, 0.16f, 0.7f));
+        selectionGlow.transform.SetAsFirstSibling();
     }
 
     private void CreateLevelMap(Transform parent)
@@ -150,7 +156,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
         _selectionText = CreateText("Selection", mapRect, new Vector2(0f, -210f), new Vector2(700f, 60f), 30, string.Empty);
         _selectionText.alignment = TextAnchor.MiddleCenter;
-        _selectionText.color = new Color(0.95f, 0.92f, 0.7f, 1f);
+        _selectionText.color = new Color(1f, 0.82f, 0.2f, 1f);
     }
 
     private void DrawRoads(RectTransform parent)
@@ -171,8 +177,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             var t = i / (float)segments;
             var point = Vector2.Lerp(start, end, t);
             point.y += Mathf.Sin((t + seed * 0.17f) * Mathf.PI * 2f) * 26f;
-            CreateRoadSegment(parent, previousPoint, point, new Color(0.72f, 0.62f, 0.42f, 0.95f), 16f);
-            CreateRoadSegment(parent, previousPoint, point, new Color(0.35f, 0.25f, 0.16f, 0.8f), 6f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(0.08f, 0.98f, 0.82f, 0.9f), 18f);
+            CreateRoadSegment(parent, previousPoint, point, new Color(1f, 0.14f, 0.72f, 0.95f), 8f);
             previousPoint = point;
         }
     }
@@ -218,7 +224,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var outlineImage = outlineObject.AddComponent<Image>();
         outlineImage.sprite = GetCircleSprite();
         outlineImage.type = Image.Type.Simple;
-        outlineImage.color = new Color(1f, 1f, 1f, 0.12f);
+        outlineImage.color = new Color(0.18f, 1f, 0.92f, 0.2f);
         outlineImage.raycastTarget = false;
         outlineObject.transform.SetAsFirstSibling();
 
@@ -245,7 +251,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         rectTransform.anchoredPosition = new Vector2(0f, -310f);
 
         var image = buttonObject.AddComponent<Image>();
-        image.color = new Color(0.18f, 0.72f, 0.42f, 1f);
+        image.color = new Color(0.08f, 0.92f, 0.7f, 1f);
 
         _startButtonRect = rectTransform;
 
@@ -255,7 +261,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
         var buttonText = CreateText("Label", buttonObject.transform, Vector2.zero, rectTransform.sizeDelta, 42, "START");
         buttonText.alignment = TextAnchor.MiddleCenter;
-        buttonText.color = Color.white;
+        buttonText.color = new Color(0.02f, 0.04f, 0.08f, 1f);
     }
 
     private void SelectLevel(int levelNumber)
@@ -290,21 +296,21 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             if (nodeView.FillImage != null)
             {
                 nodeView.FillImage.color = isSelected
-                    ? Color.Lerp(GetNodeColor(entry.Key), Color.white, 0.28f)
+                    ? Color.Lerp(GetNodeColor(entry.Key), Color.white, 0.34f)
                     : GetNodeColor(entry.Key);
             }
 
             if (nodeView.OutlineImage != null)
             {
                 nodeView.OutlineImage.color = isSelected
-                    ? new Color(1f, 0.95f, 0.6f, 0.9f)
-                    : new Color(1f, 1f, 1f, 0.12f);
+                    ? new Color(1f, 0.82f, 0.14f, 1f)
+                    : new Color(0.18f, 1f, 0.92f, 0.2f);
             }
 
             if (nodeView.Label != null)
             {
                 nodeView.Label.fontSize = isSelected ? 40 : 34;
-                nodeView.Label.color = isSelected ? new Color(0.14f, 0.16f, 0.2f, 1f) : Color.white;
+                nodeView.Label.color = isSelected ? new Color(0.04f, 0.02f, 0.08f, 1f) : new Color(0.98f, 0.98f, 1f, 1f);
             }
         }
     }
@@ -314,15 +320,15 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         switch (levelNumber)
         {
             case 1:
-                return new Color(0.28f, 0.63f, 0.42f, 1f);
+                return new Color(1f, 1f, 1f, 1f);
             case 2:
-                return new Color(0.89f, 0.56f, 0.25f, 1f);
+                return new Color(1f, 0.14f, 0.72f, 1f);
             case 3:
-                return new Color(0.82f, 0.36f, 0.31f, 1f);
+                return new Color(1f, 0.78f, 0.12f, 1f);
             case 4:
-                return new Color(0.32f, 0.58f, 0.78f, 1f);
+                return new Color(0.56f, 0.24f, 1f, 1f);
             default:
-                return new Color(0.63f, 0.48f, 0.76f, 1f);
+                return new Color(0.12f, 1f, 0.72f, 1f);
         }
     }
 
@@ -435,6 +441,6 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         Camera.main.orthographic = true;
         Camera.main.orthographicSize = 6.5f;
         Camera.main.transform.position = new Vector3(0f, 0f, -10f);
-        Camera.main.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 1f);
+        Camera.main.backgroundColor = Color.black;
     }
 }
