@@ -59,6 +59,10 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
     private const string MainMenuSceneName = "MainMenu";
+    private const float IntroHoldDuration = 0.45f;
+    private const float IntroMoveDuration = 1.15f;
+    private const float IntroZoomOutMultiplier = 1.3f;
+    private const float CameraFollowLerp = 7.5f;
     private const float EnemyStuckReplanDelay = 0.55f;
     private const float EnemyTrailAvoidanceRadius = 2.1f;
     private const float EnemyTrailAvoidanceWeight = 1.35f;
@@ -85,13 +89,21 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private readonly Dictionary<PaperFaction, int?> _lastEnemyGrowthRows = new Dictionary<PaperFaction, int?>();
     private Vector2 _lastMouseScreenPosition;
     private Vector2 _smoothedMouseDirection;
+    private Camera _mainCamera;
+    private Vector3 _introStartCameraPosition;
+    private Vector3 _introEndCameraPosition;
+    private float _introStartCameraSize;
+    private float _introEndCameraSize;
+    private float _introTimer;
     private bool _wasMouseDragging;
     private bool _isGameOver;
     private bool _isPaused;
+    private bool _isIntroActive;
 
     public void Initialize(PaperPrototypeBoard board)
     {
         _board = board;
+        _mainCamera = Camera.main;
         _player = CreateActor("Player", PaperFaction.Player, board.GetSpawnCell(PaperFaction.Player), new Color(1f, 1f, 1f, 1f));
         CreateEnemyIfActive("Enemy", PaperFaction.Enemy, new Color(1f, 0.34f, 0.78f, 1f), EnemyAiStyle.Cautious);
         CreateEnemyIfActive("Enemy Two", PaperFaction.EnemyTwo, new Color(1f, 0.68f, 0.16f, 1f), EnemyAiStyle.Balanced);
@@ -102,12 +114,22 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         CreateStatus();
         CreateResourceCounter();
         CreateTerritoryPercentLabels();
+        BeginLevelIntro();
     }
 
     private void Update()
     {
         if (_isGameOver)
         {
+            return;
+        }
+
+        if (_isIntroActive)
+        {
+            UpdateLevelIntro();
+            UpdateStatus();
+            UpdateResourceCounter();
+            UpdateTerritoryPercentLabels();
             return;
         }
 
@@ -138,6 +160,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         UpdateResourceCounter();
         UpdateTerritoryPercentLabels();
         CheckWinState();
+        UpdateCameraFollow();
     }
 
     public void ResolveCellEntry(PaperPrototypeActor actor)
@@ -334,6 +357,74 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             ResourceCell = enemy.SpawnCell
         });
         _lastEnemyGrowthRows[faction] = null;
+    }
+
+    private void BeginLevelIntro()
+    {
+        if (_mainCamera == null || _player == null)
+        {
+            _isIntroActive = false;
+            return;
+        }
+
+        if (!_board.TryGetFactionWorldBounds(PaperFaction.Player, out var playerBounds))
+        {
+            _isIntroActive = false;
+            return;
+        }
+
+        var aspect = Mathf.Max(0.01f, _mainCamera.aspect);
+        var paddedHalfHeight = (playerBounds.size.y * 0.5f) + (_board.CellSize * 1.25f);
+        var paddedHalfWidth = (playerBounds.size.x * 0.5f) + (_board.CellSize * 1.25f);
+        _introStartCameraSize = Mathf.Max(paddedHalfHeight, paddedHalfWidth / aspect);
+        _introEndCameraSize = _introStartCameraSize * IntroZoomOutMultiplier;
+        _introStartCameraPosition = new Vector3(playerBounds.center.x, playerBounds.center.y, -10f);
+        _introEndCameraPosition = new Vector3(_player.transform.position.x, _player.transform.position.y, -10f);
+        _introTimer = 0f;
+        _isIntroActive = true;
+
+        _mainCamera.orthographicSize = _introStartCameraSize;
+        _mainCamera.transform.position = _introStartCameraPosition;
+    }
+
+    private void UpdateLevelIntro()
+    {
+        if (_mainCamera == null || _player == null)
+        {
+            _isIntroActive = false;
+            return;
+        }
+
+        _introTimer += Time.unscaledDeltaTime;
+        if (_introTimer <= IntroHoldDuration)
+        {
+            _mainCamera.transform.position = _introStartCameraPosition;
+            _mainCamera.orthographicSize = _introStartCameraSize;
+            return;
+        }
+
+        var moveProgress = Mathf.Clamp01((_introTimer - IntroHoldDuration) / IntroMoveDuration);
+        var easedProgress = Mathf.SmoothStep(0f, 1f, moveProgress);
+        var liveEndPosition = new Vector3(_player.transform.position.x, _player.transform.position.y, -10f);
+        _mainCamera.transform.position = Vector3.Lerp(_introStartCameraPosition, liveEndPosition, easedProgress);
+        _mainCamera.orthographicSize = Mathf.Lerp(_introStartCameraSize, _introEndCameraSize, easedProgress);
+
+        if (moveProgress >= 1f)
+        {
+            _isIntroActive = false;
+        }
+    }
+
+    private void UpdateCameraFollow()
+    {
+        if (_mainCamera == null || _player == null)
+        {
+            return;
+        }
+
+        var targetPosition = new Vector3(_player.transform.position.x, _player.transform.position.y, -10f);
+        var t = 1f - Mathf.Exp(-CameraFollowLerp * Time.unscaledDeltaTime);
+        _mainCamera.transform.position = Vector3.Lerp(_mainCamera.transform.position, targetPosition, t);
     }
 
     private void CreateEnemyIfActive(string actorName, PaperFaction faction, Color color, EnemyAiStyle style)
