@@ -1341,15 +1341,18 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private static Texture2D CreateFrontierStripeTexture(Color firstColor, Color secondColor)
     {
-        const int width = 16;
+        const int width = 24;
         const int height = 4;
+        const int stripeCount = 6;
         var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Repeat;
         texture.filterMode = FilterMode.Point;
 
+        var stripeWidth = width / stripeCount;
         for (var x = 0; x < width; x++)
         {
-            var color = x < (width / 2) ? firstColor : secondColor;
+            var stripeIndex = Mathf.Min(stripeCount - 1, x / stripeWidth);
+            var color = (stripeIndex & 1) == 0 ? firstColor : secondColor;
             for (var y = 0; y < height; y++)
             {
                 texture.SetPixel(x, y, color);
