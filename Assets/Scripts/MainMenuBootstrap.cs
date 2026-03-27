@@ -404,34 +404,47 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         cardObject.transform.SetParent(parent, false);
 
         var cardRect = cardObject.AddComponent<RectTransform>();
-        cardRect.sizeDelta = new Vector2(142f, 168f);
+        cardRect.sizeDelta = new Vector2(150f, 186f);
         cardRect.anchoredPosition = anchoredPosition;
 
-        var glow = CreatePanel("Glow", cardObject.transform, Vector2.zero, new Vector2(170f, 196f), new Color(primaryColor.r, primaryColor.g, primaryColor.b, 0.16f));
+        var glow = CreatePanel("Glow", cardObject.transform, Vector2.zero, new Vector2(182f, 214f), new Color(primaryColor.r, primaryColor.g, primaryColor.b, 0.18f));
         glow.transform.SetAsFirstSibling();
 
-        var frame = CreatePanel("Frame", cardObject.transform, Vector2.zero, cardRect.sizeDelta, new Color(0.06f, 0.03f, 0.12f, 0.96f));
+        var frame = CreatePanel("Frame", cardObject.transform, Vector2.zero, cardRect.sizeDelta, new Color(0.07f, 0.03f, 0.14f, 0.98f));
         frame.rectTransform.SetAsFirstSibling();
 
-        var stripe = CreatePanel("Stripe", cardObject.transform, new Vector2(0f, 58f), new Vector2(142f, 28f), primaryColor);
+        var innerPanel = CreatePanel("Inner Panel", cardObject.transform, new Vector2(0f, -4f), new Vector2(134f, 158f), new Color(0.12f, 0.05f, 0.2f, 0.94f));
+        innerPanel.rectTransform.SetAsLastSibling();
+
+        var stripe = CreatePanel("Stripe", cardObject.transform, new Vector2(0f, 67f), new Vector2(150f, 32f), primaryColor);
         stripe.rectTransform.SetAsLastSibling();
+
+        var stripeGlow = CreatePanel("Stripe Glow", cardObject.transform, new Vector2(0f, 67f), new Vector2(126f, 16f), new Color(accentColor.r, accentColor.g, accentColor.b, 0.34f));
+        stripeGlow.rectTransform.SetAsLastSibling();
+
+        var orbGlow = CreatePanel("Orb Glow", cardObject.transform, new Vector2(0f, 14f), new Vector2(86f, 86f), new Color(primaryColor.r, primaryColor.g, primaryColor.b, 0.22f));
+        orbGlow.rectTransform.SetAsLastSibling();
+
+        var orb = CreatePanel("Orb", cardObject.transform, new Vector2(0f, 14f), new Vector2(72f, 72f), new Color(0.16f, 0.07f, 0.24f, 1f));
+        orb.rectTransform.SetAsLastSibling();
 
         var iconObject = new GameObject("Icon");
         iconObject.transform.SetParent(cardObject.transform, false);
         var iconRect = iconObject.AddComponent<RectTransform>();
-        iconRect.sizeDelta = new Vector2(72f, 72f);
-        iconRect.anchoredPosition = new Vector2(0f, 6f);
+        iconRect.sizeDelta = new Vector2(76f, 76f);
+        iconRect.anchoredPosition = new Vector2(0f, 14f);
 
         var iconImage = iconObject.AddComponent<Image>();
         iconImage.sprite = GetEventIconSprite(icon);
         iconImage.color = Color.white;
         iconImage.raycastTarget = false;
 
-        var titleText = CreateText("Title", cardObject.transform, new Vector2(0f, -44f), new Vector2(130f, 44f), 24, title);
+        var titleText = CreateText("Title", cardObject.transform, new Vector2(0f, -56f), new Vector2(132f, 50f), 24, title);
         titleText.alignment = TextAnchor.MiddleCenter;
         titleText.color = accentColor;
+        titleText.fontStyle = FontStyle.Bold;
 
-        var chip = CreatePanel("Chip", cardObject.transform, new Vector2(0f, 58f), new Vector2(118f, 18f), new Color(accentColor.r, accentColor.g, accentColor.b, 0.28f));
+        var chip = CreatePanel("Chip", cardObject.transform, new Vector2(0f, 67f), new Vector2(122f, 18f), new Color(1f, 1f, 1f, 0.14f));
         chip.rectTransform.SetAsLastSibling();
     }
 
@@ -831,10 +844,12 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         texture.filterMode = FilterMode.Bilinear;
 
         var clear = new Color(1f, 1f, 1f, 0f);
-        var outline = new Color(1f, 0.94f, 0.8f, 1f);
-        var fill = new Color(1f, 0.58f, 0.18f, 1f);
+        var outline = new Color(1f, 0.96f, 0.82f, 1f);
+        var fill = new Color(1f, 0.66f, 0.22f, 1f);
         var glow = new Color(1f, 0.14f, 0.72f, 1f);
         var cyan = new Color(0.18f, 1f, 0.92f, 1f);
+        var gold = new Color(1f, 0.84f, 0.26f, 1f);
+        var deep = new Color(0.18f, 0.06f, 0.28f, 1f);
         var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
 
         for (var y = 0; y < size; y++)
@@ -848,20 +863,24 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         switch (icon)
         {
             case MenuEventIcon.Rocket:
-                DrawDiamond(texture, center + new Vector2(0f, 8f), 18f, outline, fill);
-                DrawTriangle(texture, center + new Vector2(0f, -18f), 20f, 26f, glow);
-                DrawTriangle(texture, center + new Vector2(-16f, 0f), 10f, 16f, cyan);
-                DrawTriangle(texture, center + new Vector2(16f, 0f), 10f, 16f, cyan);
+                DrawDiamond(texture, center + new Vector2(0f, 8f), 20f, outline, fill);
+                FillRect(texture, center + new Vector2(0f, 8f), 8f, 20f, deep);
+                DrawTriangle(texture, center + new Vector2(0f, -20f), 20f, 28f, glow);
+                DrawTriangle(texture, center + new Vector2(-17f, 2f), 10f, 18f, cyan);
+                DrawTriangle(texture, center + new Vector2(17f, 2f), 10f, 18f, cyan);
                 break;
             case MenuEventIcon.Crown:
-                DrawCrown(texture, center + new Vector2(0f, 2f), outline, fill, glow);
+                DrawCrown(texture, center + new Vector2(0f, 2f), outline, gold, glow);
+                DrawDiamond(texture, center + new Vector2(0f, 8f), 8f, outline, cyan);
                 break;
             case MenuEventIcon.Star:
-                DrawStar(texture, center, 24f, 11f, outline, cyan);
+                DrawStar(texture, center, 26f, 12f, outline, cyan);
+                DrawDiamond(texture, center, 8f, outline, fill);
                 break;
             default:
-                DrawRing(texture, center, 22f, 10f, glow, cyan);
-                DrawDiamond(texture, center, 12f, outline, fill);
+                DrawRing(texture, center, 24f, 12f, glow, cyan);
+                DrawRing(texture, center, 14f, 9f, new Color(1f, 0.62f, 0.2f, 1f), new Color(1f, 0.9f, 0.7f, 1f));
+                DrawDiamond(texture, center, 10f, outline, fill);
                 break;
         }
 
