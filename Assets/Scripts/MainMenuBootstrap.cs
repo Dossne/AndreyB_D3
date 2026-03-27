@@ -27,8 +27,13 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private sealed class MenuFlybyShip
     {
         public RectTransform ShipRect;
+        public Image ShipImage;
+        public RectTransform EngineGlowRect;
+        public Image EngineGlowImage;
         public RectTransform TrailGlowRect;
+        public Image TrailGlowImage;
         public RectTransform TrailCoreRect;
+        public Image TrailCoreImage;
         public float Speed;
         public float DriftAmplitude;
         public float DriftFrequency;
@@ -54,6 +59,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
     private static Sprite _menuShipSprite;
+    private static Sprite _menuGlowSprite;
     private static readonly Dictionary<int, Sprite> _planetSprites = new Dictionary<int, Sprite>();
     private static readonly Dictionary<MenuEventIcon, Sprite> _eventSprites = new Dictionary<MenuEventIcon, Sprite>();
     private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
@@ -183,18 +189,50 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         layerRect.offsetMin = Vector2.zero;
         layerRect.offsetMax = Vector2.zero;
 
-        CreateFlybyShip(layerRect, new Color(0.18f, 0.92f, 1f, 1f), new Color(0.18f, 1f, 0.92f, 0.22f), new Color(1f, 0.96f, 0.74f, 0.92f), 0f, -170f, 240f, 34f);
-        CreateFlybyShip(layerRect, new Color(1f, 0.16f, 0.72f, 1f), new Color(1f, 0.32f, 0.14f, 0.22f), new Color(1f, 0.9f, 0.7f, 0.9f), 0.9f, -30f, 300f, 28f);
-        CreateFlybyShip(layerRect, new Color(1f, 0.78f, 0.18f, 1f), new Color(1f, 0.48f, 0.16f, 0.2f), new Color(1f, 0.94f, 0.78f, 0.88f), 1.8f, 140f, 220f, 24f);
+        CreateFlybyShip(layerRect, new Color(0.18f, 0.92f, 1f, 1f), 0f, -170f, 240f, 34f);
+        CreateFlybyShip(layerRect, new Color(1f, 0.16f, 0.72f, 1f), 0.9f, -30f, 300f, 28f);
+        CreateFlybyShip(layerRect, new Color(1f, 0.78f, 0.18f, 1f), 1.8f, 140f, 220f, 24f);
     }
 
-    private void CreateFlybyShip(RectTransform parent, Color shipColor, Color glowColor, Color coreColor, float phase, float baseY, float speed, float driftAmplitude)
+    private void CreateFlybyShip(RectTransform parent, Color shipColor, float phase, float baseY, float speed, float driftAmplitude)
     {
-        var trailGlow = CreatePanel("Trail Glow", parent, new Vector2(-1200f, baseY), new Vector2(156f, 14f), glowColor);
-        trailGlow.raycastTarget = false;
+        var trailGlowObject = new GameObject("Trail Glow");
+        trailGlowObject.transform.SetParent(parent, false);
+        var trailGlowRect = trailGlowObject.AddComponent<RectTransform>();
+        trailGlowRect.sizeDelta = new Vector2(156f, 18f);
+        trailGlowRect.anchoredPosition = new Vector2(-1200f, baseY);
+        var trailGlowImage = trailGlowObject.AddComponent<Image>();
+        trailGlowImage.sprite = GetMenuGlowSprite();
+        trailGlowImage.color = new Color(
+            Mathf.Lerp(shipColor.r, 1f, 0.38f),
+            Mathf.Lerp(shipColor.g, 1f, 0.38f),
+            Mathf.Lerp(shipColor.b, 1f, 0.38f),
+            0.34f);
+        trailGlowImage.raycastTarget = false;
 
-        var trailCore = CreatePanel("Trail Core", parent, new Vector2(-1200f, baseY), new Vector2(90f, 5f), coreColor);
-        trailCore.raycastTarget = false;
+        var trailCoreObject = new GameObject("Trail Core");
+        trailCoreObject.transform.SetParent(parent, false);
+        var trailCoreRect = trailCoreObject.AddComponent<RectTransform>();
+        trailCoreRect.sizeDelta = new Vector2(90f, 7f);
+        trailCoreRect.anchoredPosition = new Vector2(-1200f, baseY);
+        var trailCoreImage = trailCoreObject.AddComponent<Image>();
+        trailCoreImage.sprite = GetMenuGlowSprite();
+        trailCoreImage.color = new Color(
+            Mathf.Lerp(shipColor.r, 1f, 0.12f),
+            Mathf.Lerp(shipColor.g, 1f, 0.12f),
+            Mathf.Lerp(shipColor.b, 1f, 0.12f),
+            1f);
+        trailCoreImage.raycastTarget = false;
+
+        var engineGlowObject = new GameObject("Engine Glow");
+        engineGlowObject.transform.SetParent(parent, false);
+        var engineGlowRect = engineGlowObject.AddComponent<RectTransform>();
+        engineGlowRect.sizeDelta = new Vector2(28f, 28f);
+        engineGlowRect.anchoredPosition = new Vector2(-1200f, baseY);
+        var engineGlowImage = engineGlowObject.AddComponent<Image>();
+        engineGlowImage.sprite = GetMenuGlowSprite();
+        engineGlowImage.color = Color.Lerp(shipColor, Color.white, 0.45f);
+        engineGlowImage.raycastTarget = false;
 
         var shipObject = new GameObject("Flyby Ship");
         shipObject.transform.SetParent(parent, false);
@@ -210,8 +248,13 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         _flybyShips.Add(new MenuFlybyShip
         {
             ShipRect = shipRect,
-            TrailGlowRect = trailGlow.rectTransform,
-            TrailCoreRect = trailCore.rectTransform,
+            ShipImage = shipImage,
+            EngineGlowRect = engineGlowRect,
+            EngineGlowImage = engineGlowImage,
+            TrailGlowRect = trailGlowRect,
+            TrailGlowImage = trailGlowImage,
+            TrailCoreRect = trailCoreRect,
+            TrailCoreImage = trailCoreImage,
             Speed = speed,
             DriftAmplitude = driftAmplitude,
             DriftFrequency = 0.8f + phase * 0.28f,
@@ -493,6 +536,13 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
             var pulse = 0.94f + Mathf.Sin(time * 5.6f + ship.Phase) * 0.06f;
             ship.ShipRect.localScale = Vector3.one * pulse;
+
+            if (ship.EngineGlowRect != null)
+            {
+                ship.EngineGlowRect.anchoredPosition = position + new Vector2(-34f, 0f);
+                var enginePulse = 0.82f + Mathf.Sin(time * 8f + ship.Phase) * 0.1f;
+                ship.EngineGlowRect.localScale = Vector3.one * enginePulse;
+            }
         }
     }
 
@@ -638,38 +688,134 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             return _menuShipSprite;
         }
 
-        const int width = 96;
-        const int height = 48;
-        var texture = new Texture2D(width, height, TextureFormat.ARGB32, false);
-        texture.wrapMode = TextureWrapMode.Clamp;
-        texture.filterMode = FilterMode.Bilinear;
-
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         var clear = new Color(1f, 1f, 1f, 0f);
-        for (var y = 0; y < height; y++)
+        for (var x = 0; x < size; x++)
         {
-            for (var x = 0; x < width; x++)
+            for (var y = 0; y < size; y++)
             {
                 texture.SetPixel(x, y, clear);
             }
         }
 
-        var hull = new[]
+        var white = Color.white;
+        for (var x = 18; x <= 57; x++)
         {
-            new Vector2(14f, 24f),
-            new Vector2(36f, 10f),
-            new Vector2(58f, 16f),
-            new Vector2(80f, 24f),
-            new Vector2(58f, 32f),
-            new Vector2(36f, 38f)
-        };
+            var progress = (x - 18f) / 39f;
+            var width = Mathf.RoundToInt(Mathf.Lerp(2f, 14f, progress));
+            if (x > 46)
+            {
+                width = Mathf.RoundToInt(Mathf.Lerp(14f, 2f, (x - 46f) / 11f));
+            }
 
-        FillPolygon(texture, hull, new Color(1f, 1f, 1f, 0.95f), new Color(0.8f, 0.9f, 1f, 1f), new Vector2(48f, 24f));
-        FillRect(texture, new Vector2(26f, 24f), 10f, 4f, new Color(1f, 0.92f, 0.66f, 1f));
-        FillRect(texture, new Vector2(48f, 24f), 16f, 5f, new Color(0.08f, 0.04f, 0.18f, 1f));
+            for (var y = 24 - width; y <= 24 + width; y++)
+            {
+                texture.SetPixel(x, y + 8, white);
+            }
+        }
+
+        for (var x = 6; x <= 24; x++)
+        {
+            var wingHeight = Mathf.Max(2, 10 - Mathf.Abs(x - 16));
+            for (var y = 32 - wingHeight; y <= 32 + wingHeight; y++)
+            {
+                texture.SetPixel(x, y, white);
+            }
+        }
+
+        for (var x = 10; x <= 24; x++)
+        {
+            var offset = Mathf.RoundToInt((x - 10) * 0.65f);
+            texture.SetPixel(x, 16 + offset, clear);
+            texture.SetPixel(x, 48 - offset, clear);
+        }
+
+        for (var x = 0; x <= 12; x++)
+        {
+            var finHeight = Mathf.Max(1, 6 - Mathf.Abs(x - 8));
+            for (var y = 32 - finHeight; y <= 32 + finHeight; y++)
+            {
+                texture.SetPixel(x, y, white);
+            }
+        }
+
+        for (var x = 12; x <= 26; x++)
+        {
+            texture.SetPixel(x, 27, clear);
+            texture.SetPixel(x, 37, clear);
+        }
+
+        for (var x = 24; x <= 42; x++)
+        {
+            var canopyWidth = Mathf.Max(1, 4 - Mathf.Abs(x - 33) / 3);
+            for (var y = 32 - canopyWidth; y <= 32 + canopyWidth; y++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        for (var x = 46; x <= 60; x++)
+        {
+            texture.SetPixel(x, 32, clear);
+        }
+
+        for (var x = 48; x <= 57; x++)
+        {
+            texture.SetPixel(x, 25, clear);
+            texture.SetPixel(x, 39, clear);
+        }
+
+        for (var y = 28; y <= 36; y++)
+        {
+            texture.SetPixel(14, y, clear);
+            texture.SetPixel(16, y, clear);
+        }
 
         texture.Apply();
-        _menuShipSprite = Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), height);
+        _menuShipSprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
+            0u,
+            SpriteMeshType.FullRect);
         return _menuShipSprite;
+    }
+
+    private static Sprite GetMenuGlowSprite()
+    {
+        if (_menuGlowSprite != null)
+        {
+            return _menuGlowSprite;
+        }
+
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var center = (size - 1) * 0.5f;
+        var radius = size * 0.44f;
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+        var clear = new Color(1f, 1f, 1f, 0f);
+        for (var x = 0; x < size; x++)
+        {
+            for (var y = 0; y < size; y++)
+            {
+                var distance = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                var alpha = Mathf.Clamp01(1f - (distance / radius));
+                texture.SetPixel(x, y, alpha > 0f ? new Color(1f, 1f, 1f, alpha) : clear);
+            }
+        }
+
+        texture.Apply();
+        _menuGlowSprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
+            0u,
+            SpriteMeshType.FullRect);
+        return _menuGlowSprite;
     }
 
     private static Sprite GetEventIconSprite(MenuEventIcon icon)
