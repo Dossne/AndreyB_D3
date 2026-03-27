@@ -30,6 +30,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
+    private static readonly Dictionary<int, Sprite> _planetSprites = new Dictionary<int, Sprite>();
     private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
     private RectTransform _startButtonRect;
     private Text _selectionText;
@@ -209,9 +210,9 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         rect.anchoredPosition = position;
 
         var image = nodeObject.AddComponent<Image>();
-        image.sprite = GetCircleSprite();
+        image.sprite = GetPlanetSprite(levelNumber);
         image.type = Image.Type.Simple;
-        image.color = GetNodeColor(levelNumber);
+        image.color = new Color(0.9f, 0.9f, 0.94f, 1f);
 
         var button = nodeObject.AddComponent<Button>();
         button.targetGraphic = image;
@@ -296,8 +297,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             if (nodeView.FillImage != null)
             {
                 nodeView.FillImage.color = isSelected
-                    ? Color.Lerp(GetNodeColor(entry.Key), Color.white, 0.34f)
-                    : GetNodeColor(entry.Key);
+                    ? Color.white
+                    : new Color(0.9f, 0.9f, 0.94f, 1f);
             }
 
             if (nodeView.OutlineImage != null)
@@ -377,6 +378,77 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         texture.Apply();
         _circleSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         return _circleSprite;
+    }
+
+    private static Sprite GetPlanetSprite(int levelNumber)
+    {
+        if (_planetSprites.TryGetValue(levelNumber, out var cachedSprite) && cachedSprite != null)
+        {
+            return cachedSprite;
+        }
+
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        var radius = size * 0.44f;
+        var clear = new Color(1f, 1f, 1f, 0f);
+        var baseColor = GetNodeColor(levelNumber);
+        var darkColor = Color.Lerp(baseColor, Color.black, 0.55f);
+        var accentColor = Color.Lerp(baseColor, Color.white, 0.42f);
+        var glowColor = Color.Lerp(baseColor, Color.white, 0.2f);
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var pixel = new Vector2(x, y);
+                var offset = pixel - center;
+                var distance = offset.magnitude;
+                if (distance > radius)
+                {
+                    texture.SetPixel(x, y, clear);
+                    continue;
+                }
+
+                var normalized = distance / radius;
+                var light = Mathf.Clamp01(1.08f - normalized * 0.95f);
+                var shade = Vector2.Dot(offset.normalized, new Vector2(-0.55f, 0.8f));
+                var color = Color.Lerp(darkColor, baseColor, light);
+                color = Color.Lerp(color, accentColor, Mathf.Clamp01((shade + 1f) * 0.34f));
+
+                var bandA = Mathf.Sin((y + levelNumber * 9f) * 0.14f) * 0.5f + 0.5f;
+                var bandB = Mathf.Sin((x * 0.11f) + (y * 0.07f) + levelNumber) * 0.5f + 0.5f;
+                if (bandA > 0.76f)
+                {
+                    color = Color.Lerp(color, accentColor, 0.28f);
+                }
+
+                if (bandB > 0.84f && normalized < 0.72f)
+                {
+                    color = Color.Lerp(color, glowColor, 0.36f);
+                }
+
+                if (normalized > 0.9f)
+                {
+                    color = Color.Lerp(color, Color.black, 0.32f);
+                }
+
+                if (offset.x < -radius * 0.18f && offset.y > radius * 0.12f && normalized < 0.68f)
+                {
+                    color = Color.Lerp(color, Color.white, 0.18f);
+                }
+
+                texture.SetPixel(x, y, color);
+            }
+        }
+
+        texture.Apply();
+        var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+        _planetSprites[levelNumber] = sprite;
+        return sprite;
     }
 
     private static Text CreateText(string objectName, Transform parent, Vector2 anchoredPosition, Vector2 size, int fontSize, string content)
