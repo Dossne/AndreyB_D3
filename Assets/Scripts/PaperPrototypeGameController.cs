@@ -2164,6 +2164,12 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
         text.color = new Color(0.98f, 0.96f, 1f, 1f);
+        var renderer = text.GetComponent<MeshRenderer>();
+        if (renderer != null)
+        {
+            renderer.sortingOrder = 1000;
+        }
+
         return text;
     }
 
