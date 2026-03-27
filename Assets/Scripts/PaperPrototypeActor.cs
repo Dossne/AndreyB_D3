@@ -206,7 +206,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailGlowRenderer.sortingOrder = 10;
         _trailGlowRenderer.positionCount = 0;
         _trailGlowRenderer.enabled = false;
-        _trailGlowRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.2f), 0.22f, 0f);
+        _trailGlowRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.38f), 0.34f, 0f);
 
         var trailObject = new GameObject(Faction + "_Trail");
         trailObject.transform.SetParent(transform.parent, false);
@@ -222,7 +222,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         _trailRenderer.sortingOrder = 12;
         _trailRenderer.positionCount = 0;
         _trailRenderer.enabled = false;
-        _trailRenderer.colorGradient = CreateTrailGradient(color, 0.95f, 0f);
+        _trailRenderer.colorGradient = CreateTrailGradient(Color.Lerp(color, Color.white, 0.12f), 1f, 0f);
     }
 
     private void UpdateTrailVisual()
