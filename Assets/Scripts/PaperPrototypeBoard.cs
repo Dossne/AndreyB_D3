@@ -60,7 +60,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private SpriteRenderer _nebulaBackgroundRenderer;
     private SpriteRenderer _starsFarRenderer;
     private SpriteRenderer _starsNearRenderer;
-    private SpriteRenderer _playerBaseRenderer;
+    private readonly List<SpriteRenderer> _baseRenderers = new List<SpriteRenderer>();
     private float _starfieldTime;
 
     public int Width { get; private set; }
@@ -145,7 +145,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         }
 
         ConfigureLevel(levelIndex);
-        CreatePlayerBaseMarker();
+        CreateBaseMarkers();
         SpawnInitialResources();
         RefreshAll();
         _animateOwnershipChanges = true;
@@ -192,23 +192,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return renderer;
     }
 
-    private void CreatePlayerBaseMarker()
+    private void CreateBaseMarkers()
     {
-        if (!_spawnCells.TryGetValue(PaperFaction.Player, out var spawnCell))
+        _baseRenderers.Clear();
+
+        foreach (var entry in _spawnCells)
         {
-            return;
+            var spawnCell = entry.Value;
+            var spawnRoot = _cells[spawnCell.x, spawnCell.y].RootTransform;
+            var baseObject = new GameObject(entry.Key + " Base");
+            baseObject.transform.SetParent(spawnRoot, false);
+            baseObject.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            baseObject.transform.localScale = Vector3.one * (CellSize * 0.95f);
+
+            var baseRenderer = baseObject.AddComponent<SpriteRenderer>();
+            baseRenderer.sprite = _baseSprite;
+            baseRenderer.color = GetBaseMarkerColor(entry.Key);
+            baseRenderer.sortingOrder = 1;
+            _baseRenderers.Add(baseRenderer);
         }
-
-        var spawnRoot = _cells[spawnCell.x, spawnCell.y].RootTransform;
-        var baseObject = new GameObject("Player Base");
-        baseObject.transform.SetParent(spawnRoot, false);
-        baseObject.transform.localPosition = new Vector3(0f, 0f, -0.01f);
-        baseObject.transform.localScale = Vector3.one * (CellSize * 0.95f);
-
-        _playerBaseRenderer = baseObject.AddComponent<SpriteRenderer>();
-        _playerBaseRenderer.sprite = _baseSprite;
-        _playerBaseRenderer.color = new Color(0.2f, 0.98f, 1f, 0.98f);
-        _playerBaseRenderer.sortingOrder = 1;
     }
 
     private void UpdateBackgroundAnimation()
@@ -1526,6 +1528,25 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         var distance = uv.magnitude;
         var delta = Mathf.Abs(distance - radius);
         return Mathf.Clamp01(1f - (delta / Mathf.Max(0.0001f, thickness)));
+    }
+
+    private static Color GetBaseMarkerColor(PaperFaction faction)
+    {
+        switch (faction)
+        {
+            case PaperFaction.Player:
+                return new Color(0.2f, 0.98f, 1f, 1f);
+            case PaperFaction.Enemy:
+                return new Color(1f, 0.3f, 0.76f, 1f);
+            case PaperFaction.EnemyTwo:
+                return new Color(1f, 0.66f, 0.18f, 1f);
+            case PaperFaction.EnemyThree:
+                return new Color(0.78f, 0.42f, 1f, 1f);
+            case PaperFaction.EnemyFour:
+                return new Color(1f, 0.22f, 0.42f, 1f);
+            default:
+                return Color.white;
+        }
     }
 
 
