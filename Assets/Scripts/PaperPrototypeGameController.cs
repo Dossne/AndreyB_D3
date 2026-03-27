@@ -1398,6 +1398,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             }
 
             _eliminatedFactions.Add(enemy.Faction);
+            _board.SetBaseMarkerVisible(enemy.Faction, false);
             enemy.Respawn();
             enemy.gameObject.SetActive(false);
         }

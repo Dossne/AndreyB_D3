@@ -60,7 +60,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
     private SpriteRenderer _nebulaBackgroundRenderer;
     private SpriteRenderer _starsFarRenderer;
     private SpriteRenderer _starsNearRenderer;
-    private readonly List<SpriteRenderer> _baseRenderers = new List<SpriteRenderer>();
+    private readonly Dictionary<PaperFaction, SpriteRenderer> _baseRenderers = new Dictionary<PaperFaction, SpriteRenderer>();
     private float _starfieldTime;
 
     public int Width { get; private set; }
@@ -209,7 +209,15 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             baseRenderer.sprite = _baseSprite;
             baseRenderer.color = GetBaseMarkerColor(entry.Key);
             baseRenderer.sortingOrder = 1;
-            _baseRenderers.Add(baseRenderer);
+            _baseRenderers[entry.Key] = baseRenderer;
+        }
+    }
+
+    public void SetBaseMarkerVisible(PaperFaction faction, bool isVisible)
+    {
+        if (_baseRenderers.TryGetValue(faction, out var renderer) && renderer != null)
+        {
+            renderer.enabled = isVisible;
         }
     }
 
