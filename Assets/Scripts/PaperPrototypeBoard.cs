@@ -1386,22 +1386,52 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
 
     private static Sprite CreateCircleSprite()
     {
-        const int size = 64;
+        const int size = 72;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Clamp;
         texture.filterMode = FilterMode.Bilinear;
-
-        var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
-        var radius = size * 0.42f;
-        var clear = new Color(1f, 1f, 1f, 0f);
-        var fill = Color.white;
 
         for (var y = 0; y < size; y++)
         {
             for (var x = 0; x < size; x++)
             {
-                var distance = Vector2.Distance(new Vector2(x, y), center);
-                texture.SetPixel(x, y, distance <= radius ? fill : clear);
+                var uv = new Vector2(
+                    ((x / (float)(size - 1)) * 2f) - 1f,
+                    ((y / (float)(size - 1)) * 2f) - 1f);
+
+                var mainShard = DiamondMask(uv, new Vector2(0f, 0.08f), new Vector2(0.34f, 0.68f));
+                var leftShard = DiamondMask(uv, new Vector2(-0.33f, -0.12f), new Vector2(0.2f, 0.28f));
+                var rightShard = DiamondMask(uv, new Vector2(0.33f, -0.12f), new Vector2(0.2f, 0.28f));
+                var shardMask = Mathf.Max(mainShard, Mathf.Max(leftShard, rightShard));
+
+                var glowMain = DiamondMask(uv, new Vector2(0f, 0.08f), new Vector2(0.47f, 0.82f));
+                var glowLeft = DiamondMask(uv, new Vector2(-0.33f, -0.12f), new Vector2(0.32f, 0.42f));
+                var glowRight = DiamondMask(uv, new Vector2(0.33f, -0.12f), new Vector2(0.32f, 0.42f));
+                var glowMask = Mathf.Max(glowMain, Mathf.Max(glowLeft, glowRight));
+
+                var coreMain = DiamondMask(uv, new Vector2(0f, 0.15f), new Vector2(0.12f, 0.28f));
+                var coreSide = Mathf.Max(
+                    DiamondMask(uv, new Vector2(-0.22f, -0.08f), new Vector2(0.08f, 0.13f)),
+                    DiamondMask(uv, new Vector2(0.22f, -0.08f), new Vector2(0.08f, 0.13f)));
+                var coreMask = Mathf.Max(coreMain, coreSide);
+
+                var alpha = 0f;
+                if (glowMask > 0f)
+                {
+                    alpha = Mathf.Max(alpha, glowMask * 0.32f);
+                }
+
+                if (shardMask > 0f)
+                {
+                    alpha = Mathf.Max(alpha, 0.68f + shardMask * 0.32f);
+                }
+
+                if (coreMask > 0f)
+                {
+                    alpha = Mathf.Max(alpha, 0.92f + coreMask * 0.08f);
+                }
+
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
             }
         }
 
@@ -1413,6 +1443,13 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
             size,
             0u,
             SpriteMeshType.FullRect);
+    }
+
+    private static float DiamondMask(Vector2 uv, Vector2 center, Vector2 size)
+    {
+        var dx = Mathf.Abs((uv.x - center.x) / Mathf.Max(0.0001f, size.x));
+        var dy = Mathf.Abs((uv.y - center.y) / Mathf.Max(0.0001f, size.y));
+        return Mathf.Clamp01(1f - (dx + dy));
     }
 
     private static Sprite CreateSpaceNebulaSprite(int size)
