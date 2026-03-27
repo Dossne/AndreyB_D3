@@ -287,8 +287,8 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     {
         var glowObject = new GameObject(Faction + "_EngineGlow");
         glowObject.transform.SetParent(transform, false);
-        glowObject.transform.localPosition = new Vector3(-0.38f, 0f, 0.02f);
-        glowObject.transform.localScale = Vector3.one * 0.75f;
+        glowObject.transform.localPosition = new Vector3(-0.48f, 0f, 0.02f);
+        glowObject.transform.localScale = Vector3.one * 0.82f;
 
         _engineGlowRenderer = glowObject.AddComponent<SpriteRenderer>();
         _engineGlowRenderer.sprite = _glowSprite;
@@ -335,7 +335,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
 
     private static Sprite CreateShipSprite()
     {
-        const int size = 48;
+        const int size = 64;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         var clear = new Color(1f, 1f, 1f, 0f);
         for (var x = 0; x < size; x++)
@@ -347,33 +347,76 @@ public sealed class PaperPrototypeActor : MonoBehaviour
         }
 
         var white = Color.white;
-        for (var x = 16; x <= 41; x++)
+        for (var x = 18; x <= 57; x++)
         {
-            var width = Mathf.RoundToInt(Mathf.Lerp(0f, 11f, (x - 16) / 25f));
+            var progress = (x - 18f) / 39f;
+            var width = Mathf.RoundToInt(Mathf.Lerp(2f, 14f, progress));
+            if (x > 46)
+            {
+                width = Mathf.RoundToInt(Mathf.Lerp(14f, 2f, (x - 46f) / 11f));
+            }
+
             for (var y = 24 - width; y <= 24 + width; y++)
+            {
+                texture.SetPixel(x, y + 8, white);
+            }
+        }
+
+        for (var x = 6; x <= 24; x++)
+        {
+            var wingHeight = Mathf.Max(2, 10 - Mathf.Abs(x - 16));
+            for (var y = 32 - wingHeight; y <= 32 + wingHeight; y++)
             {
                 texture.SetPixel(x, y, white);
             }
         }
 
-        for (var x = 8; x < 20; x++)
+        for (var x = 10; x <= 24; x++)
         {
-            var width = Mathf.Max(2, 6 - Mathf.Abs(x - 14));
-            for (var y = 24 - width; y <= 24 + width; y++)
+            var offset = Mathf.RoundToInt((x - 10) * 0.65f);
+            texture.SetPixel(x, 16 + offset, clear);
+            texture.SetPixel(x, 48 - offset, clear);
+        }
+
+        for (var x = 0; x <= 12; x++)
+        {
+            var finHeight = Mathf.Max(1, 6 - Mathf.Abs(x - 8));
+            for (var y = 32 - finHeight; y <= 32 + finHeight; y++)
             {
                 texture.SetPixel(x, y, white);
             }
         }
 
-        for (var x = 10; x <= 20; x++)
+        for (var x = 12; x <= 26; x++)
         {
-            texture.SetPixel(x, 14 + (x / 3), white);
-            texture.SetPixel(x, 34 - (x / 3), white);
+            texture.SetPixel(x, 27, clear);
+            texture.SetPixel(x, 37, clear);
         }
 
-        for (var x = 20; x <= 32; x++)
+        for (var x = 24; x <= 42; x++)
         {
-            texture.SetPixel(x, 24, clear);
+            var canopyWidth = Mathf.Max(1, 4 - Mathf.Abs(x - 33) / 3);
+            for (var y = 32 - canopyWidth; y <= 32 + canopyWidth; y++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        for (var x = 46; x <= 60; x++)
+        {
+            texture.SetPixel(x, 32, clear);
+        }
+
+        for (var x = 48; x <= 57; x++)
+        {
+            texture.SetPixel(x, 25, clear);
+            texture.SetPixel(x, 39, clear);
+        }
+
+        for (var y = 28; y <= 36; y++)
+        {
+            texture.SetPixel(14, y, clear);
+            texture.SetPixel(16, y, clear);
         }
 
         texture.Apply();
