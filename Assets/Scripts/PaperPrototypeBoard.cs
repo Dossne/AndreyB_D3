@@ -124,10 +124,10 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
                 attackResourceObject.transform.localPosition = new Vector3(0f, 0f, -0.02f);
 
                 var attackResourceRenderer = attackResourceObject.AddComponent<SpriteRenderer>();
-                attackResourceRenderer.sprite = _circleSprite;
+                attackResourceRenderer.sprite = _growthResourceSprite;
                 attackResourceRenderer.color = new Color(1f, 0.18f, 0.65f, 0f);
                 attackResourceRenderer.sortingOrder = 2;
-                attackResourceObject.transform.localScale = Vector3.one * (CellSize * 0.5f);
+                attackResourceObject.transform.localScale = Vector3.one * (CellSize * 0.82f);
 
                 _cells[x, y] = new CellData
                 {
@@ -1240,7 +1240,7 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         if (cellData.AttackResourceRenderer != null)
         {
             cellData.AttackResourceRenderer.color = cellData.HasAttackResource
-                ? new Color(1f, 0.18f, 0.65f, 0.95f)
+                ? new Color(1f, 0.32f, 0.56f, 1f)
                 : new Color(1f, 0.18f, 0.65f, 0f);
         }
 
@@ -1257,12 +1257,12 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         var effectRenderer = GetPooledEffectRenderer();
         effectRenderer.gameObject.SetActive(true);
         effectRenderer.transform.position = GetWorldPosition(cell) + new Vector3(0f, 0f, -0.03f);
-        effectRenderer.sprite = isAttackResource ? _circleSprite : _growthResourceSprite;
+        effectRenderer.sprite = _growthResourceSprite;
         effectRenderer.drawMode = SpriteDrawMode.Simple;
         effectRenderer.size = Vector2.one;
-        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.42f : CellSize * 0.86f);
+        effectRenderer.transform.localScale = Vector3.one * (isAttackResource ? CellSize * 0.82f : CellSize * 0.86f);
         effectRenderer.color = isAttackResource
-            ? new Color(1f, 0.18f, 0.65f, 0.95f)
+            ? new Color(1f, 0.32f, 0.56f, 1f)
             : new Color(0.92f, 1f, 0.95f, 1f);
 
         StartCoroutine(AnimateResourceDisappear(effectRenderer, isAttackResource));
