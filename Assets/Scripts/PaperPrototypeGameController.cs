@@ -59,7 +59,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float FrontierAttackDrainPerSecond = 1f;
     private const float FrontierAttackTickInterval = 2f;
     private const string MainMenuSceneName = "MainMenu";
-    private const float IntroHoldDuration = 0.5f;
+    private const float IntroHoldDuration = 1.5f;
     private const float IntroMoveDuration = 1.2f;
     private const float DefaultCameraSize = 6.5f;
     private static readonly Vector3 DefaultCameraPosition = new Vector3(0f, 0f, -10f);
