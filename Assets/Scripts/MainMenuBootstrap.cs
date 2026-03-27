@@ -24,6 +24,20 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         public Vector3 TargetScale;
     }
 
+    private sealed class MenuFlybyShip
+    {
+        public RectTransform ShipRect;
+        public RectTransform TrailGlowRect;
+        public RectTransform TrailCoreRect;
+        public float Speed;
+        public float DriftAmplitude;
+        public float DriftFrequency;
+        public float Phase;
+        public float StartX;
+        public float EndX;
+        public float BaseY;
+    }
+
     private const string MainMenuSceneName = "MainMenu";
     private const string GameplaySceneName = "SampleScene";
     private const string GameplayScenePath = "Assets/Scenes/SampleScene.unity";
@@ -39,9 +53,11 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private static bool _isSubscribed;
     private static Sprite _circleSprite;
+    private static Sprite _menuShipSprite;
     private static readonly Dictionary<int, Sprite> _planetSprites = new Dictionary<int, Sprite>();
     private static readonly Dictionary<MenuEventIcon, Sprite> _eventSprites = new Dictionary<MenuEventIcon, Sprite>();
     private readonly Dictionary<int, LevelNodeView> _levelNodeViews = new Dictionary<int, LevelNodeView>();
+    private readonly List<MenuFlybyShip> _flybyShips = new List<MenuFlybyShip>();
     private RectTransform _startButtonRect;
     private Text _selectionText;
     private int _selectedLevel = 1;
@@ -94,6 +110,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private void Update()
     {
         UpdateLevelNodeAnimation();
+        UpdateFlybyShips();
 
         if (_isLoading || _startButtonRect == null)
         {
@@ -129,6 +146,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
         EnsureEventSystem();
         CreateBackground(canvasObject.transform);
+        CreateFlybyLayer(canvasObject.transform);
 
         var title = CreateText("Title", canvasObject.transform, new Vector2(0f, 350f), new Vector2(900f, 140f), 72, "Terra Adventure");
         title.alignment = TextAnchor.MiddleCenter;
@@ -152,6 +170,57 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
         var selectionGlow = CreatePanel("Selection Glow", parent, new Vector2(0f, -10f), new Vector2(1520f, 640f), new Color(0.1f, 0.02f, 0.16f, 0.7f));
         selectionGlow.transform.SetAsFirstSibling();
+    }
+
+    private void CreateFlybyLayer(Transform parent)
+    {
+        var layerObject = new GameObject("Flyby Layer");
+        layerObject.transform.SetParent(parent, false);
+        layerObject.transform.SetAsFirstSibling();
+
+        var layerRect = layerObject.AddComponent<RectTransform>();
+        layerRect.anchorMin = Vector2.zero;
+        layerRect.anchorMax = Vector2.one;
+        layerRect.offsetMin = Vector2.zero;
+        layerRect.offsetMax = Vector2.zero;
+
+        CreateFlybyShip(layerRect, new Color(0.18f, 0.92f, 1f, 1f), new Color(0.18f, 1f, 0.92f, 0.22f), new Color(1f, 0.96f, 0.74f, 0.92f), 0f, -170f, 240f, 34f);
+        CreateFlybyShip(layerRect, new Color(1f, 0.16f, 0.72f, 1f), new Color(1f, 0.32f, 0.14f, 0.22f), new Color(1f, 0.9f, 0.7f, 0.9f), 0.9f, -30f, 300f, 28f);
+        CreateFlybyShip(layerRect, new Color(1f, 0.78f, 0.18f, 1f), new Color(1f, 0.48f, 0.16f, 0.2f), new Color(1f, 0.94f, 0.78f, 0.88f), 1.8f, 140f, 220f, 24f);
+    }
+
+    private void CreateFlybyShip(RectTransform parent, Color shipColor, Color glowColor, Color coreColor, float phase, float baseY, float speed, float driftAmplitude)
+    {
+        var trailGlow = CreatePanel("Trail Glow", parent, new Vector2(-1200f, baseY), new Vector2(156f, 14f), glowColor);
+        trailGlow.raycastTarget = false;
+
+        var trailCore = CreatePanel("Trail Core", parent, new Vector2(-1200f, baseY), new Vector2(90f, 5f), coreColor);
+        trailCore.raycastTarget = false;
+
+        var shipObject = new GameObject("Flyby Ship");
+        shipObject.transform.SetParent(parent, false);
+        var shipRect = shipObject.AddComponent<RectTransform>();
+        shipRect.sizeDelta = new Vector2(84f, 42f);
+        shipRect.anchoredPosition = new Vector2(-1220f - phase * 260f, baseY);
+
+        var shipImage = shipObject.AddComponent<Image>();
+        shipImage.sprite = GetMenuShipSprite();
+        shipImage.color = shipColor;
+        shipImage.raycastTarget = false;
+
+        _flybyShips.Add(new MenuFlybyShip
+        {
+            ShipRect = shipRect,
+            TrailGlowRect = trailGlow.rectTransform,
+            TrailCoreRect = trailCore.rectTransform,
+            Speed = speed,
+            DriftAmplitude = driftAmplitude,
+            DriftFrequency = 0.8f + phase * 0.28f,
+            Phase = phase,
+            StartX = -1280f,
+            EndX = 1280f,
+            BaseY = baseY
+        });
     }
 
     private void CreateLevelMap(Transform parent)
@@ -388,6 +457,46 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         }
     }
 
+    private void UpdateFlybyShips()
+    {
+        if (_flybyShips.Count == 0)
+        {
+            return;
+        }
+
+        var time = Time.unscaledTime;
+        var deltaTime = Time.unscaledDeltaTime;
+        foreach (var ship in _flybyShips)
+        {
+            if (ship == null || ship.ShipRect == null)
+            {
+                continue;
+            }
+
+            var position = ship.ShipRect.anchoredPosition;
+            position.x += ship.Speed * deltaTime;
+            position.y = ship.BaseY + Mathf.Sin(time * ship.DriftFrequency + ship.Phase) * ship.DriftAmplitude;
+
+            if (position.x > ship.EndX)
+            {
+                position.x = ship.StartX;
+            }
+
+            ship.ShipRect.anchoredPosition = position;
+
+            var glowWidth = 148f + Mathf.Sin(time * 4.2f + ship.Phase) * 14f;
+            ship.TrailGlowRect.sizeDelta = new Vector2(glowWidth, 14f);
+            ship.TrailGlowRect.anchoredPosition = position + new Vector2(-glowWidth * 0.5f, 0f);
+
+            var coreWidth = 88f + Mathf.Sin(time * 5.1f + ship.Phase) * 8f;
+            ship.TrailCoreRect.sizeDelta = new Vector2(coreWidth, 5f);
+            ship.TrailCoreRect.anchoredPosition = position + new Vector2(-coreWidth * 0.52f, 0f);
+
+            var pulse = 0.94f + Mathf.Sin(time * 5.6f + ship.Phase) * 0.06f;
+            ship.ShipRect.localScale = Vector3.one * pulse;
+        }
+    }
+
     private static Color GetNodeColor(int levelNumber)
     {
         switch (levelNumber)
@@ -521,6 +630,47 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         _planetSprites[levelNumber] = sprite;
         return sprite;
+    }
+
+    private static Sprite GetMenuShipSprite()
+    {
+        if (_menuShipSprite != null)
+        {
+            return _menuShipSprite;
+        }
+
+        const int width = 96;
+        const int height = 48;
+        var texture = new Texture2D(width, height, TextureFormat.ARGB32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        var clear = new Color(1f, 1f, 1f, 0f);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                texture.SetPixel(x, y, clear);
+            }
+        }
+
+        var hull = new[]
+        {
+            new Vector2(14f, 24f),
+            new Vector2(36f, 10f),
+            new Vector2(58f, 16f),
+            new Vector2(80f, 24f),
+            new Vector2(58f, 32f),
+            new Vector2(36f, 38f)
+        };
+
+        FillPolygon(texture, hull, new Color(1f, 1f, 1f, 0.95f), new Color(0.8f, 0.9f, 1f, 1f), new Vector2(48f, 24f));
+        FillRect(texture, new Vector2(26f, 24f), 10f, 4f, new Color(1f, 0.92f, 0.66f, 1f));
+        FillRect(texture, new Vector2(48f, 24f), 16f, 5f, new Color(0.08f, 0.04f, 0.18f, 1f));
+
+        texture.Apply();
+        _menuShipSprite = Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), height);
+        return _menuShipSprite;
     }
 
     private static Sprite GetEventIconSprite(MenuEventIcon icon)
