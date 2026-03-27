@@ -125,7 +125,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         title.alignment = TextAnchor.MiddleCenter;
         title.color = new Color(0.98f, 0.98f, 1f, 1f);
 
-        var subtitle = CreateText("Subtitle", canvasObject.transform, new Vector2(0f, 260f), new Vector2(900f, 80f), 28, "Choose a route and launch the next clash");
+        var subtitle = CreateText("Subtitle", canvasObject.transform, new Vector2(0f, 260f), new Vector2(900f, 80f), 28, string.Empty);
         subtitle.alignment = TextAnchor.MiddleCenter;
         subtitle.color = new Color(0.32f, 1f, 0.86f, 1f);
 
