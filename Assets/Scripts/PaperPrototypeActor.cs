@@ -9,7 +9,7 @@ public sealed class PaperPrototypeActor : MonoBehaviour
     private const float TrailPointSpacing = 0.12f;
     private const float AttackMagnetRadius = 0.65f;
     private const float DeathExplosionDuration = 0.42f;
-    private const float ExplosionSoundVolume = 0.28f;
+    private const float ExplosionSoundVolume = 0.84f;
     private static readonly Color ExplosionFlashColor = new Color(1f, 0.95f, 0.78f, 1f);
     private static readonly Color ExplosionShardColor = new Color(1f, 0.56f, 0.18f, 1f);
     private static AudioClip _explosionSoundClip;
