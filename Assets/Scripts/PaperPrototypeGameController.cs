@@ -61,7 +61,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const string MainMenuSceneName = "MainMenu";
     private const float IntroHoldDuration = 0.45f;
     private const float IntroMoveDuration = 1.15f;
-    private const float IntroZoomOutMultiplier = 2.5f;
+    private const float IntroZoomOutMultiplier = 3f;
     private const float CameraFollowLerp = 7.5f;
     private const float EnemyStuckReplanDelay = 0.55f;
     private const float EnemyTrailAvoidanceRadius = 2.1f;
