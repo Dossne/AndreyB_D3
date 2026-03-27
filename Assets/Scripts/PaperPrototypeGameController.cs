@@ -94,6 +94,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         public float OutsideTimer;
         public float TargetLockTimer;
         public ExpansionPattern Pattern;
+        public Vector2Int LastObservedCell;
+        public float SameCellTimer;
         public TextMesh DebugText;
     }
 
@@ -132,6 +134,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private const float DefaultCameraSize = 6.5f;
     private static readonly Vector3 DefaultCameraPosition = new Vector3(0f, 0f, -10f);
     private const float EnemyStuckReplanDelay = 0.55f;
+    private const float EnemySameCellReplanDelay = 0.35f;
+    private const float EnemyUnstuckTargetLockDuration = 0.4f;
     private const float EnemyTrailAvoidanceRadius = 2.1f;
     private const float EnemyTrailAvoidanceWeight = 1.35f;
     private const int EnemyLoopSideDistance = 3;
@@ -326,6 +330,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
                 aiState.PlannedTrailLength = 0;
                 aiState.OutsideTimer = 0f;
                 aiState.TargetLockTimer = 0f;
+                aiState.LastObservedCell = actor.CurrentCell;
+                aiState.SameCellTimer = 0f;
             }
         }
     }
@@ -353,6 +359,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         aiState.SmoothedDirection = Vector2.left;
         aiState.OutsideTimer = 0f;
         aiState.TargetLockTimer = 0f;
+        aiState.LastObservedCell = actor.CurrentCell;
+        aiState.SameCellTimer = 0f;
         SetEnemyBrainState(aiState, EnemyBrainState.SpawnRecovery);
     }
 
@@ -533,7 +541,8 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
             LastWorldPosition = enemy.transform.position,
             LoopSign = Random.value < 0.5f ? -1 : 1,
             SmoothedDirection = Vector2.left,
-            Pattern = ExpansionPattern.MicroLoop
+            Pattern = ExpansionPattern.MicroLoop,
+            LastObservedCell = enemy.CurrentCell
         };
 
         ApplyEnemyProfile(style, ref aiState);
@@ -907,7 +916,7 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
         }
 
         PlanEnemyTarget(enemy, aiState, perception);
-        if (aiState.StuckTimer >= EnemyStuckReplanDelay)
+        if (aiState.StuckTimer >= EnemyStuckReplanDelay || aiState.SameCellTimer >= EnemySameCellReplanDelay)
         {
             RecoverEnemyFromStuck(enemy, aiState);
             PlanEnemyTarget(enemy, aiState, BuildEnemyPerception(enemy, aiState));
@@ -1748,6 +1757,16 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
 
     private void UpdateEnemyStuckState(PaperPrototypeActor enemy, EnemyAiState aiState, float deltaTime)
     {
+        if (enemy.CurrentCell == aiState.LastObservedCell)
+        {
+            aiState.SameCellTimer += deltaTime;
+        }
+        else
+        {
+            aiState.LastObservedCell = enemy.CurrentCell;
+            aiState.SameCellTimer = 0f;
+        }
+
         var movedDistance = Vector3.Distance(enemy.transform.position, aiState.LastWorldPosition);
         if (movedDistance <= _board.CellSize * 0.05f)
         {
@@ -1762,10 +1781,91 @@ public sealed class PaperPrototypeGameController : MonoBehaviour
     private void RecoverEnemyFromStuck(PaperPrototypeActor enemy, EnemyAiState aiState)
     {
         aiState.StuckTimer = 0f;
+        aiState.SameCellTimer = 0f;
+        aiState.LastObservedCell = enemy.CurrentCell;
         aiState.LastWorldPosition = enemy.transform.position;
         aiState.DecisionTimer = aiState.ReactionDelay;
         aiState.LoopSign *= -1;
         SetEnemyBrainState(aiState, enemy.IsOutsideTerritory ? EnemyBrainState.EscapeReturnHome : EnemyBrainState.BorderPatrol);
+        if (TryFindUnstuckCell(enemy, aiState, out var unstuckCell))
+        {
+            aiState.TargetCell = unstuckCell;
+            aiState.TargetLockTimer = EnemyUnstuckTargetLockDuration;
+        }
+    }
+
+    private bool TryFindUnstuckCell(PaperPrototypeActor enemy, EnemyAiState aiState, out Vector2Int unstuckCell)
+    {
+        var currentCell = enemy.CurrentCell;
+        var currentDirection = (Vector2)enemy.transform.right;
+        if (currentDirection.sqrMagnitude <= 0.0001f)
+        {
+            currentDirection = Vector2.right;
+        }
+
+        var forward = DirectionToStep(currentDirection);
+        var left = DirectionToStep(Rotate(currentDirection, 90f));
+        var right = DirectionToStep(Rotate(currentDirection, -90f));
+        var back = -forward;
+        var candidateOffsets = new[] { forward, left, right, back };
+        var bestScore = float.MinValue;
+        unstuckCell = currentCell;
+
+        for (var i = 0; i < candidateOffsets.Length; i++)
+        {
+            var candidateCell = currentCell + candidateOffsets[i];
+            if (!IsInsideBoard(candidateCell) || _board.IsBlocked(candidateCell))
+            {
+                continue;
+            }
+
+            var score = -GetCandidateDangerScore(enemy, candidateCell) * 2.2f;
+            if (enemy.IsOutsideTerritory)
+            {
+                var homeCell = aiState.ReturnCell == Vector2Int.zero ? enemy.SpawnCell : aiState.ReturnCell;
+                score -= ManhattanDistance(candidateCell, homeCell) * 0.65f;
+                if (enemy.HasTrailAt(candidateCell))
+                {
+                    score -= 8f;
+                }
+            }
+            else
+            {
+                score -= ManhattanDistance(candidateCell, aiState.TargetCell) * 0.35f;
+                if (_board.GetOwner(candidateCell) == PaperFaction.Neutral)
+                {
+                    score += 2f;
+                }
+            }
+
+            if (AnyHostileTrailAt(enemy, candidateCell))
+            {
+                score -= 5f;
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                unstuckCell = candidateCell;
+            }
+        }
+
+        return bestScore > float.MinValue;
+    }
+
+    private Vector2Int DirectionToStep(Vector2 direction)
+    {
+        if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+        {
+            return new Vector2Int(direction.x >= 0f ? 1 : -1, 0);
+        }
+
+        return new Vector2Int(0, direction.y >= 0f ? 1 : -1);
+    }
+
+    private bool IsInsideBoard(Vector2Int cell)
+    {
+        return cell.x >= 0 && cell.x < _board.Width && cell.y >= 0 && cell.y < _board.Height;
     }
 
     private Vector2 ApplyEnemyTrailAvoidance(PaperPrototypeActor enemy, Vector2 targetDirection)
