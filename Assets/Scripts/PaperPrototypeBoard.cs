@@ -459,48 +459,6 @@ public sealed class PaperPrototypeBoard : MonoBehaviour
         return count;
     }
 
-    public bool TryGetFactionWorldBounds(PaperFaction faction, out Bounds bounds)
-    {
-        var found = false;
-        var min = Vector3.zero;
-        var max = Vector3.zero;
-        var halfCell = CellSize * 0.5f;
-
-        for (var x = 0; x < Width; x++)
-        {
-            for (var y = 0; y < Height; y++)
-            {
-                if (_cells[x, y].Owner != faction)
-                {
-                    continue;
-                }
-
-                var center = GetWorldPosition(new Vector2Int(x, y));
-                var cellMin = center - new Vector3(halfCell, halfCell, 0f);
-                var cellMax = center + new Vector3(halfCell, halfCell, 0f);
-                if (!found)
-                {
-                    min = cellMin;
-                    max = cellMax;
-                    found = true;
-                    continue;
-                }
-
-                min = Vector3.Min(min, cellMin);
-                max = Vector3.Max(max, cellMax);
-            }
-        }
-
-        if (!found)
-        {
-            bounds = default;
-            return false;
-        }
-
-        bounds = new Bounds((min + max) * 0.5f, max - min);
-        return true;
-    }
-
     public bool TryGetGrowthCellToward(PaperFaction faction, int? lastRowIndex, out Vector2Int growthCell, out int selectedRowIndex)
     {
         growthCell = default;
