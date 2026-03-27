@@ -13,6 +13,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         public Image FillImage;
         public Image OutlineImage;
         public Text Label;
+        public Vector3 TargetScale;
     }
 
     private const string MainMenuSceneName = "MainMenu";
@@ -36,6 +37,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
     private Text _selectionText;
     private int _selectedLevel = 1;
     private bool _isLoading;
+    private const float SelectedNodeScale = 1.18f;
+    private const float NodeScaleLerpSpeed = 10f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void RegisterSceneBootstrap()
@@ -81,6 +84,8 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
     private void Update()
     {
+        UpdateLevelNodeAnimation();
+
         if (_isLoading || _startButtonRect == null)
         {
             return;
@@ -291,7 +296,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
             if (nodeView.Rect != null)
             {
-                nodeView.Rect.localScale = isSelected ? Vector3.one * 1.12f : Vector3.one;
+                nodeView.TargetScale = isSelected ? Vector3.one * SelectedNodeScale : Vector3.one;
             }
 
             if (nodeView.FillImage != null)
@@ -303,9 +308,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
 
             if (nodeView.OutlineImage != null)
             {
-                nodeView.OutlineImage.color = isSelected
-                    ? new Color(1f, 0.82f, 0.14f, 1f)
-                    : new Color(0f, 0f, 0f, 0f);
+                nodeView.OutlineImage.color = new Color(0f, 0f, 0f, 0f);
             }
 
             if (nodeView.Label != null)
@@ -313,6 +316,26 @@ public sealed class MainMenuBootstrap : MonoBehaviour
                 nodeView.Label.fontSize = isSelected ? 40 : 34;
                 nodeView.Label.color = isSelected ? new Color(0.04f, 0.02f, 0.08f, 1f) : new Color(0.98f, 0.98f, 1f, 1f);
             }
+        }
+    }
+
+    private void UpdateLevelNodeAnimation()
+    {
+        var blend = Mathf.Clamp01(Time.unscaledDeltaTime * NodeScaleLerpSpeed);
+        foreach (var entry in _levelNodeViews)
+        {
+            var nodeView = entry.Value;
+            if (nodeView == null || nodeView.Rect == null)
+            {
+                continue;
+            }
+
+            if (nodeView.TargetScale == Vector3.zero)
+            {
+                nodeView.TargetScale = Vector3.one;
+            }
+
+            nodeView.Rect.localScale = Vector3.Lerp(nodeView.Rect.localScale, nodeView.TargetScale, blend);
         }
     }
 
