@@ -225,7 +225,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
         var outlineImage = outlineObject.AddComponent<Image>();
         outlineImage.sprite = GetCircleSprite();
         outlineImage.type = Image.Type.Simple;
-        outlineImage.color = new Color(0.18f, 1f, 0.92f, 0.2f);
+        outlineImage.color = new Color(0f, 0f, 0f, 0f);
         outlineImage.raycastTarget = false;
         outlineObject.transform.SetAsFirstSibling();
 
@@ -305,7 +305,7 @@ public sealed class MainMenuBootstrap : MonoBehaviour
             {
                 nodeView.OutlineImage.color = isSelected
                     ? new Color(1f, 0.82f, 0.14f, 1f)
-                    : new Color(0.18f, 1f, 0.92f, 0.2f);
+                    : new Color(0f, 0f, 0f, 0f);
             }
 
             if (nodeView.Label != null)
